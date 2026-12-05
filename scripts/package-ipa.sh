@@ -1,10 +1,12 @@
 #!/bin/bash
-# Builds the app for iPhone/iPad, unsigned, and writes build/RemotePlay.ipa.
-# The sideloader on Windows (Impactor, Sideloadly, AltStore) signs it with your Apple ID.
+# Builds the app for iPhone/iPad and writes build/RemotePlay.ipa.
+# Signed ad hoc only: the sideloader on Windows (Impactor / Sideloadly) re-signs it with your Apple ID.
+# Refuses to package an app bundle that fails the install checks below.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 [ -d build/CChiaki.xcframework ] || { echo "run scripts/build-libchiaki.sh first" >&2; exit 1; }
+MIN_IOS="$(grep -A1 'deploymentTarget' project.yml | grep -o '[0-9][0-9.]*' | head -1)"
 
 xcodegen generate >/dev/null
 DD="$ROOT/build/DerivedData"
@@ -18,14 +20,31 @@ xcodebuild -project RemotePlay.xcodeproj -scheme RemotePlay -configuration Relea
 }
 
 APP="$DD/Build/Products/Release-iphoneos/RemotePlay.app"
-[ -f "$APP/RemotePlay" ] || { echo "missing app binary" >&2; exit 1; }
-# Record which commit this IPA came from (shown later in Settings > About)
-plutil -replace BuildCommit -string "$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" "$APP/Info.plist"
-
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/Payload"
 cp -R "$APP" "$STAGE/Payload/"
+SAPP="$STAGE/Payload/RemotePlay.app"
+# Record which commit this IPA came from (shown in the log at app start)
+plutil -replace BuildCommit -string "$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" "$SAPP/Info.plist"
+codesign --force --sign - --timestamp=none "$SAPP"
+
+echo "==> install checks"
+fail=0
+check() { if eval "$2" >/dev/null 2>&1; then echo "  ok    $1"; else echo "  FAIL  $1" >&2; fail=1; fi; }
+BIN="$SAPP/$(plutil -extract CFBundleExecutable raw "$SAPP/Info.plist")"
+check "executable present"            "[ -f '$BIN' ]"
+check "arm64 device binary"           "lipo -archs '$BIN' | grep -qw arm64"
+check "built for iOS devices"         "vtool -show-build '$BIN' | grep -q 'platform IOS$'"
+check "minimum iOS $MIN_IOS"          "vtool -show-build '$BIN' | grep -q 'minos $MIN_IOS'"
+check "bundle id set"                 "plutil -extract CFBundleIdentifier raw '$SAPP/Info.plist'"
+check "UIDeviceFamily includes iPad"  "plutil -extract UIDeviceFamily json -o - '$SAPP/Info.plist' | grep -q 2"
+check "CA certificates bundled"       "[ -s '$SAPP/cacert.pem' ]"
+check "signature valid"               "codesign --verify --deep --strict '$SAPP'"
+check "no simulator slices"           "! lipo -archs '$BIN' | grep -q x86_64"
+[ $fail -eq 0 ] || { echo "==> bundle failed install checks; nothing packaged" >&2; exit 1; }
+
 rm -f "$ROOT/build/RemotePlay.ipa"
 (cd "$STAGE" && zip -qry "$ROOT/build/RemotePlay.ipa" Payload)
+shasum -a 256 "$ROOT/build/RemotePlay.ipa" | tee "$ROOT/build/RemotePlay.ipa.sha256"
 ls -lh "$ROOT/build/RemotePlay.ipa"

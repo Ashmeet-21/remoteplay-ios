@@ -2,34 +2,34 @@ import SwiftUI
 
 @main
 struct RemotePlayApp: App {
+    @StateObject private var model = AppModel()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environmentObject(model)
+                .preferredColorScheme(.dark)
         }
     }
 }
 
-/// Phase 1 screen: proves libchiaki is linked and starts on the device.
-/// Replaced by the consoles list in phase 2.
-struct ContentView: View {
-    @State private var status = "Starting…"
+struct RootView: View {
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "gamecontroller.fill").font(.system(size: 56))
-            Text("Remote Play").font(.largeTitle.bold())
-            Text(status).font(.body.monospaced()).multilineTextAlignment(.center)
+        Group {
+            if let session = model.session {
+                StreamView(session: session)
+            } else if model.account == nil {
+                SignInView()
+            } else {
+                ConsolesView()
+            }
         }
-        .padding()
-        .task { status = Self.selfTest() }
-    }
-
-    static func selfTest() -> String {
-        switch ChiakiCore.initialize() {
-        case .failure(let error): return "libchiaki init failed: \(error)"
-        case .success:
-            guard ChiakiCore.secureRandom(count: 16) != nil else { return "libchiaki ok, crypto random failed" }
-            return "libchiaki ready\ncrypto ok"
+        .alert("Remote Play", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
+            Button("OK") { model.message = nil }
+        } message: {
+            Text(model.message ?? "")
         }
     }
 }

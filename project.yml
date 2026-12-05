@@ -8,25 +8,36 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   RemotePlay:
     type: application
     platform: iOS
-    sources: [App/Sources]
+    sources:
+      - App/Sources
+      - App/Native
+      - path: App/Resources # cacert.pem, downloaded by CI
+        optional: true
+        buildPhase: resources
     dependencies:
       - framework: build/CChiaki.xcframework
         embed: false # static library
       - sdk: CoreFoundation.framework
       - sdk: SystemConfiguration.framework
       - sdk: Security.framework
+      - sdk: AVFoundation.framework
+      - sdk: GameController.framework
+      - sdk: WebKit.framework
     info:
       path: build/Info.plist # generated, not committed
       properties:
         CFBundleDisplayName: Remote Play
         UILaunchScreen: {}
         UIRequiresFullScreen: true
+        UIFileSharingEnabled: true          # logs visible in the Windows "Apple Devices" app
+        LSSupportsOpeningDocumentsInPlace: true
+        GCSupportsControllerUserInteraction: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
@@ -37,18 +48,24 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
         NSLocalNetworkUsageDescription: Connects to your console on this network.
+        NSMicrophoneUsageDescription: Lets you talk in game voice chat through the console.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.remoteplay.ios
         TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_OBJC_BRIDGING_HEADER: App/Native/RemotePlay-Bridging-Header.h
+        # libchiaki headers for App/Native/*.c (slice folders inside the xcframework)
+        "HEADER_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/build/CChiaki.xcframework/ios-arm64/Headers
+        "HEADER_SEARCH_PATHS[sdk=iphonesimulator*]": $(PROJECT_DIR)/build/CChiaki.xcframework/ios-arm64-simulator/Headers
   RemotePlayTests:
     type: bundle.unit-test
     platform: iOS
     sources: [App/Tests]
     dependencies:
       - target: RemotePlay
-      - framework: build/CChiaki.xcframework # tests call C functions the app does not use yet
-        embed: false
+    settings:
+      base:
+        "HEADER_SEARCH_PATHS[sdk=iphonesimulator*]": $(PROJECT_DIR)/build/CChiaki.xcframework/ios-arm64-simulator/Headers
 schemes:
   RemotePlay:
     build:

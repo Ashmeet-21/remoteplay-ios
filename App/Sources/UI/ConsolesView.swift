@@ -1,0 +1,54 @@
+import SwiftUI
+
+struct ConsolesView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var showSettings = false
+    @State private var showLog = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    if model.consoles.isEmpty {
+                        Text(model.busy ? "Looking for consoles…" : "No consoles yet. Pull to refresh.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(model.consoles) { c in
+                        Button { Task { await model.play(c) } } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "gamecontroller.fill").font(.title2).frame(width: 36)
+                                VStack(alignment: .leading) {
+                                    Text(c.name).font(.headline)
+                                    Text("\(c.ps5 ? "PS5" : "PS4") · \(c.remotePlayEnabled ? "Remote Play on" : "Remote Play off")")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "play.circle.fill").font(.title)
+                            }
+                        }
+                        .disabled(!c.remotePlayEnabled)
+                    }
+                } header: {
+                    Text("Your consoles (over the internet via PSN)")
+                } footer: {
+                    Text("\(model.settings.width)x\(model.settings.height) · \(model.settings.fps) fps · \(model.settings.bitrateKbps / 1000) Mbps · \(model.settings.hevc ? "HEVC" : "H.264")")
+                }
+            }
+            .refreshable { await model.refreshConsoles() }
+            .navigationTitle("Remote Play")
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showLog = true } label: { Image(systemName: "doc.text.magnifyingglass") }
+                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                    Menu {
+                        Button("Refresh consoles") { Task { await model.refreshConsoles() } }
+                        Button("Sign out", role: .destructive) { model.signOut() }
+                    } label: { Image(systemName: "person.crop.circle") }
+                }
+            }
+            .task { if model.consoles.isEmpty { await model.refreshConsoles() } }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showLog) { LogView() }
+        }
+    }
+}

@@ -33,6 +33,13 @@ jobs:
         if: steps.cchiaki.outputs.cache-hit != 'true'
         run: scripts/build-libchiaki.sh
 
+      # Mozilla's CA list for OpenSSL/curl inside the app (iOS gives OpenSSL no system store)
+      - name: CA certificates
+        run: |
+          mkdir -p App/Resources
+          curl -fsSL --retry 5 https://curl.se/ca/cacert.pem -o App/Resources/cacert.pem
+          n=$(grep -c "BEGIN CERTIFICATE" App/Resources/cacert.pem); echo "$n certificates"; [ "$n" -gt 100 ]
+
       - name: Smoke tests (iPad simulator)
         run: |
           xcodegen generate
@@ -58,6 +65,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: RemotePlay-ipa
-          path: build/RemotePlay.ipa
+          path: |
+            build/RemotePlay.ipa
+            build/RemotePlay.ipa.sha256
           if-no-files-found: error
           retention-days: 14

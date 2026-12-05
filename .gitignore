@@ -3,3 +3,4 @@ third_party/
 *.xcodeproj/
 xcuserdata/
 .DS_Store
+App/Resources/cacert.pem

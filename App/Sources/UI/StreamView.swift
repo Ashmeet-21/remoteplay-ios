@@ -1,0 +1,99 @@
+import SwiftUI
+import AVFoundation
+
+struct StreamView: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var session: StreamSession
+    @State private var showStats = true
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VideoLayerView(layer: session.video.layer).ignoresSafeArea()
+
+            switch session.phase {
+            case .streaming: EmptyView()
+            case .ended(let reason):
+                VStack(spacing: 16) {
+                    Text(reason).multilineTextAlignment(.center)
+                    if let r = model.reconnectStatus {
+                        ProgressView()
+                        Text(r).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Button(model.reconnectStatus == nil ? "Back" : "Cancel") { model.closeSession() }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            default:
+                VStack(spacing: 12) {
+                    ProgressView().controlSize(.large)
+                    Text(statusText).font(.headline)
+                    Text(session.console.name).foregroundStyle(.secondary)
+                }
+                .padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
+
+            VStack {
+                HStack(alignment: .top) {
+                    Button { model.closeSession() } label: {
+                        Image(systemName: "xmark").font(.headline).padding(10).background(.ultraThinMaterial, in: Circle())
+                    }
+                    Spacer()
+                    if showStats, session.phase == .streaming { StatsOverlay(stats: session.stats) }
+                }
+                Spacer()
+            }
+            .padding()
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .onTapGesture(count: 3) { showStats.toggle() } // triple tap: stats on/off
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private var statusText: String {
+        switch session.phase {
+        case .idle, .signalling: "Asking PSN for the console…"
+        case .punching: "Opening a direct connection…"
+        case .starting: "Starting the stream…"
+        default: ""
+        }
+    }
+}
+
+struct StatsOverlay: View {
+    let stats: StreamStats
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(String(format: "%.0f fps · %.1f Mbps", stats.fps, stats.videoMbps))
+            Text(String(format: "RTT %.0f ms · loss %.1f%%", stats.rttMs, stats.packetLoss * 100))
+            Text(String(format: "lost %d · audio %.0f ms", stats.framesLost, stats.audioBufferMs))
+        }
+        .font(.caption.monospacedDigit())
+        .padding(8)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Hosts the AVSampleBufferDisplayLayer that shows decoded frames.
+struct VideoLayerView: UIViewRepresentable {
+    let layer: AVSampleBufferDisplayLayer
+
+    func makeUIView(context: Context) -> LayerHost {
+        let v = LayerHost()
+        v.backgroundColor = .black
+        v.layer.addSublayer(layer)
+        return v
+    }
+    func updateUIView(_ uiView: LayerHost, context: Context) {}
+
+    final class LayerHost: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            layer.sublayers?.forEach { $0.frame = bounds }
+            CATransaction.commit()
+        }
+    }
+}
