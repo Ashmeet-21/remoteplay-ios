@@ -3,24 +3,24 @@
 Stages: **—** not started · **code** written, not yet built · **built** compiles in CI · **CI-tested** unit/simulator tests pass · **device** works on the iPad against the real PS5.
 Only "device" counts as done. Numbers match the matrix in FEASIBILITY.md section 3.
 
-Last updated: 2026-12-05
+Last updated: 2026-12-05 (first green build; nothing tested on the iPad yet)
 
 | # | Feature | Stage | Notes |
 |---|---|---|---|
-| 1 | 1080p/60 Remote Play | code | settings + session config; needs device test |
+| 1 | 1080p/60 Remote Play | built | settings + session config; needs device test |
 | 2 | HDR | — | iPad A16 screen is SDR: low priority |
-| 3 | HEVC hardware decode | code | AVSampleBufferDisplayLayer (VideoToolbox) |
-| 4 | Auto bitrate | code (libchiaki only) | libchiaki congestion control + packet_loss_max; own adaptive controller = phase 5 |
-| 5 | Manual bitrate + presets | code | 2–50 Mbps slider, 3 presets |
-| 6 | FEC mode | code (default on) | libchiaki FEC + keyframe on FEC failure |
-| 7 | Low-latency mode | code | display-immediately path; latency not measured yet |
-| 8 | Performance overlay | code | fps, Mbps, RTT, loss, lost frames, audio buffer; triple tap toggles |
-| 9 | Internet play / PSN sign-in | code | WKWebView login, token refresh, console list, hole punch |
+| 3 | HEVC hardware decode | built | AVSampleBufferDisplayLayer (VideoToolbox) |
+| 4 | Auto bitrate | built (libchiaki only) | libchiaki congestion control + packet_loss_max; own adaptive controller = phase 5 |
+| 5 | Manual bitrate + presets | built | 2–50 Mbps slider, 3 presets |
+| 6 | FEC mode | built (default on) | libchiaki FEC + keyframe on FEC failure |
+| 7 | Low-latency mode | built | display-immediately path; latency not measured yet |
+| 8 | Performance overlay | built | fps, Mbps, RTT, loss, lost frames, audio buffer; triple tap toggles |
+| 9 | Internet play / PSN sign-in | built | WKWebView login, token refresh, console list, hole punch |
 | 10 | Relay when hole punch fails | — | needs own server or Tailscale |
-| 11 | Registration | code | automatic over PSN on every connect (libchiaki), no PIN |
+| 11 | Registration | built | automatic over PSN on every connect (libchiaki), no PIN |
 | 12 | Accounts / profiles | — | single PSN account for now |
 | 13 | Settings cloud sync | — | needs paid Apple account |
-| 14 | DualSense / DS4 / Xbox / MFi buttons + sticks | code | GameController, valueChangedHandler |
+| 14 | DualSense / DS4 / Xbox / MFi buttons + sticks | built | GameController, valueChangedHandler |
 | 15 | Controller haptics | — | phase 6 |
 | 16 | Adaptive triggers | — | phase 6 (events already passed through the C layer) |
 | 17 | Controller gyro | — | phase 6 |
@@ -28,9 +28,9 @@ Last updated: 2026-12-05
 | 19 | On-device haptics | — | phase 6 |
 | 20 | Lightbar | — | phase 6 (LED events passed through) |
 | 21 | Virtual controller + layout editor | — | phase 6 |
-| 22 | Backbone / MFi grips | code | same GameController path as #14 |
-| 23 | Audio delay setting | code (fixed) | jitter buffer 60 ms target / 160 ms cap; setting = later |
-| 24 | Mix with music | code | AVAudioSession .mixWithOthers |
+| 22 | Backbone / MFi grips | built | same GameController path as #14 |
+| 23 | Audio delay setting | built (fixed) | jitter buffer 60 ms target / 160 ms cap; setting = later |
+| 24 | Mix with music | built | AVAudioSession .mixWithOthers |
 | 25 | Spatial audio | — | |
 | 26 | Microphone | — | C hook ready (mute toggle); capture = later |
 | 27 | Party chat / friends | — | private PSN APIs: investigate later |
@@ -47,9 +47,9 @@ Last updated: 2026-12-05
 ## Infrastructure
 | Item | Stage |
 |---|---|
-| libchiaki iOS xcframework (OpenSSL, Opus, libevent, curl, json-c, miniupnpc) | built (CI run 47458699616, device + simulator) |
-| CI: simulator tests + IPA with install checks | code |
-| Log file export (Apple Devices app on Windows) | code |
-| Log redaction of PSN tokens / keys | code (unit tests written) |
-| Auto-reconnect after a drop (3 tries: 2/5/10 s) | code (policy unit tests written) |
-| Sign-out when PSN rejects the refresh token | code |
+| libchiaki iOS xcframework (OpenSSL, Opus, libevent, curl, json-c, miniupnpc) | CI-tested (links + lib init/crypto/base64 tests in simulator) |
+| CI: simulator tests + IPA with install checks | working (run 47460715716: 21 tests pass, 9/9 install checks) |
+| Log file export (Apple Devices app on Windows) | built |
+| Log redaction of PSN tokens / keys | CI-tested |
+| Auto-reconnect after a drop (3 tries: 2/5/10 s) | policy CI-tested; real drop untested |
+| Sign-out when PSN rejects the refresh token | built (status mapping CI-tested) |

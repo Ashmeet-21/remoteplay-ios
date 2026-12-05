@@ -1,7 +1,7 @@
 # NOTES
 
 ## Status (2026-12-05)
-- libchiaki xcframework builds in CI (cached). App code for the first stream pushed; CI result pending.
+- First green build: CI run 47460715716, IPA in Downloads\RemotePlay (sha256 451b5aa2...). Waiting for the user's first iPad test.
 - Feature-by-feature truth: docs/STATUS.md. Install guide: docs/INSTALL.md.
 - Nothing tested on the iPad yet. First milestone: PSN sign-in -> console list -> video from the India PS5.
 
@@ -16,6 +16,7 @@
 - Asobi studied only from store pages + install file names + THIRD_PARTY_NOTICES. Asobi does not use chiaki.
 
 ## Open issues / next
-- Get the app green in CI, then the user installs with Impactor (docs/INSTALL.md) and sends the log.
+- User installs with Impactor (docs/INSTALL.md), tests PSN sign-in + stream, sends the log.
+- Bridge/module.modulemap is unused now (Swift uses App/Native); remove it next time libchiaki must rebuild anyway.
 - LAN discovery needs the multicast entitlement (unavailable when sideloading): PSN path only for now.
 - Not yet: haptics/triggers/gyro/LED, virtual controller, mic, own adaptive bitrate, latency measurement.
