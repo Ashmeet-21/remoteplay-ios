@@ -22,8 +22,9 @@ jobs:
           command -v cmake || brew install cmake
           pip3 install --user 'protobuf>=5,<6' --break-system-packages   # nanopb's code generator
 
-      # libchiaki + deps take the longest: rebuild only when the build script, patches or bridge change
-      - uses: actions/cache@v4
+      # libchiaki + deps take the longest: rebuild only when the build script, patches or bridge change.
+      # Saved right after it builds (not at job end), so a later app/test failure doesn't throw it away.
+      - uses: actions/cache/restore@v4
         id: cchiaki
         with:
           path: build/CChiaki.xcframework
@@ -32,6 +33,12 @@ jobs:
       - name: libchiaki xcframework
         if: steps.cchiaki.outputs.cache-hit != 'true'
         run: scripts/build-libchiaki.sh
+
+      - uses: actions/cache/save@v4
+        if: steps.cchiaki.outputs.cache-hit != 'true'
+        with:
+          path: build/CChiaki.xcframework
+          key: ${{ steps.cchiaki.outputs.cache-primary-key }}
 
       # Mozilla's CA list for OpenSSL/curl inside the app (iOS gives OpenSSL no system store)
       - name: CA certificates

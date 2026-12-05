@@ -19,7 +19,7 @@ Optional check: `sha256sum RemotePlay.ipa` must match `RemotePlay.ipa.sha256`.
 
 ## Install
 1. Connect the iPad with a USB cable, unlock it, and tap **Trust** if asked.
-2. Run `Impactor-windows-x86_64-portable.exe`.
+2. Run Impactor.
 3. Sign in with your Apple ID if asked. A free Apple ID works.
 4. Drag `RemotePlay.ipa` into Impactor (or use its open/import button) and choose **Install**.
 5. On the iPad, the first time only: Settings → General → VPN & Device Management → your Apple ID → **Trust**.

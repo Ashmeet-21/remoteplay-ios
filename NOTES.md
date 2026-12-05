@@ -1,18 +1,21 @@
 # NOTES
 
-## Status (2026-12-04)
-- Phase 0+1 written, NOT yet built: CI never run. Nothing works until CI is green and the IPA runs on the iPad.
-- Research done: docs/FEASIBILITY.md (Asobi public feature matrix, libchiaki facts, roadmap, licence).
+## Status (2026-12-05)
+- libchiaki xcframework builds in CI (cached). App code for the first stream pushed; CI result pending.
+- Feature-by-feature truth: docs/STATUS.md. Install guide: docs/INSTALL.md.
+- Nothing tested on the iPad yet. First milestone: PSN sign-in -> console list -> video from the India PS5.
 
 ## Decisions
-- Target: user's iPad (A16, iPadOS 27, 60 Hz SDR). HDR / 120 fps frame gen = low priority.
-- Personal use only, sideloaded; repo PUBLIC (user chose 2026-12-04 for free Mac minutes; push freely to this repo only). AGPL fine for private use.
-- libchiaki pinned at chiaki-ng 43728af; OpenSSL 3.5.4 (not Mbed TLS) because bundled curl needs TLS too.
+- Target: user's iPad (A16, iPadOS 27.2, 60 Hz SDR). Min iOS 17. HDR / 120 fps frame gen = low priority.
+- Repo PUBLIC (user chose 2026-12-04 for free Mac minutes; push freely to this repo only). Commits use the noreply email (set in repo config).
+- libchiaki pinned at chiaki-ng 43728af + patches/ (0001 deployment target, 0002 pkg-config before libevent).
+- OpenSSL 3.5.4 (curl needs TLS); CA list = curl.se cacert.pem downloaded in CI, SSL_CERT_FILE set at launch.
+- PSN connect: libchiaki re-registers over PSN on every connect, so no PIN and no stored keys.
+- Video MVP = AVSampleBufferDisplayLayer (display immediately). A Metal/VideoToolbox path comes later for upscaling/filters.
+- Swift talks to libchiaki only through App/Native/rp_session.{h,c} (no chiaki types in Swift).
 - Asobi studied only from store pages + install file names + THIRD_PARTY_NOTICES. Asobi does not use chiaki.
-- Our edge over Asobi: long-distance (Canada-India ~300 ms, 5-15% loss) features, see FEASIBILITY section 5.
 
 ## Open issues / next
-- Phase 1: get CI green (xcframework + simulator tests + IPA). Expect a few fix rounds.
-- HTTPS for PSN on iOS: OpenSSL has no system CA store. Plan: bundle cacert.pem, setenv SSL_CERT_FILE at launch (curl built with CA_FALLBACK).
-- LAN broadcast discovery on iOS needs the multicast entitlement (not available when sideloading): use manual IP / PSN instead.
-- Phase 3 (internet) before phase 2 (LAN), since the PS5 is in India.
+- Get the app green in CI, then the user installs with Impactor (docs/INSTALL.md) and sends the log.
+- LAN discovery needs the multicast entitlement (unavailable when sideloading): PSN path only for now.
+- Not yet: haptics/triggers/gyro/LED, virtual controller, mic, own adaptive bitrate, latency measurement.

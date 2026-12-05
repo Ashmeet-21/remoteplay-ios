@@ -47,6 +47,9 @@ Last updated: 2026-12-05
 ## Infrastructure
 | Item | Stage |
 |---|---|
-| libchiaki iOS xcframework (OpenSSL, Opus, libevent, curl, json-c, miniupnpc) | in progress (CI fix rounds) |
-| CI: simulator tests + unsigned IPA | code |
+| libchiaki iOS xcframework (OpenSSL, Opus, libevent, curl, json-c, miniupnpc) | built (CI run 47458699616, device + simulator) |
+| CI: simulator tests + IPA with install checks | code |
 | Log file export (Apple Devices app on Windows) | code |
+| Log redaction of PSN tokens / keys | code (unit tests written) |
+| Auto-reconnect after a drop (3 tries: 2/5/10 s) | code (policy unit tests written) |
+| Sign-out when PSN rejects the refresh token | code |
