@@ -68,7 +68,7 @@ final class VideoRenderer {
 
     func setView(_ mode: ViewMode) {
         switch mode {
-        case .fit: layer.videoGravity = .resizeAspect
+        case .normal: layer.videoGravity = .resizeAspect
         case .stretch: layer.videoGravity = .resize
         case .zoom: layer.videoGravity = .resizeAspectFill
         }

@@ -5,6 +5,7 @@ struct StreamView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var session: StreamSession
     @State private var showStats = true
+    @State private var pin = ""
 
     var body: some View {
         ZStack {
@@ -48,7 +49,17 @@ struct StreamView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onTapGesture(count: 3) { showStats.toggle() } // triple tap: stats on/off
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onChange(of: session.overlayToggles) { showStats.toggle() } // controller chord
+        .alert(session.pinRequest == true ? "Wrong passcode, try again" : "Console profile passcode",
+               isPresented: Binding(get: { session.pinRequest != nil }, set: { _ in })) { // buttons decide
+            SecureField("Passcode", text: $pin).keyboardType(.numberPad)
+            Button("Send") { session.sendPIN(pin); pin = "" }
+            Button("Cancel", role: .cancel) { session.stop() }
+        } message: { Text("This PS5 profile has a passcode. You can save it in Settings so it fills in by itself.") }
+        .onAppear {
+            showStats = model.settings.performanceOverlay
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 

@@ -17,7 +17,7 @@ final class AudioPlayer {
         self.channels = channels
         self.rate = rate
         let samplesPerMs = rate / 1000 * Double(channels)
-        ring = PCMRing(capacity: Int(samplesPerMs * 1000), // 1 s
+        ring = PCMRing(capacity: Int(samplesPerMs * max(1000, maxMs * 1.25)), // room above the cap
                        target: Int(samplesPerMs * targetMs), max: Int(samplesPerMs * maxMs))
     }
 

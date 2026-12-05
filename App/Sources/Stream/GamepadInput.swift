@@ -5,7 +5,14 @@ import GameController
 final class GamepadInput {
     var onChange: ((RPPad) -> Void)?
     var onTouchpad: ((_ finger: Int, _ down: Bool, _ x: Float, _ y: Float) -> Void)?
+    var onOverlay: (() -> Void)?
+
+    /// Two buttons held together do something else (set in Settings).
+    struct Chord { let a: UInt32; let b: UInt32; let action: ChordAction }
+    var chords: [Chord] = []
+    private var activeChords: Set<ChordAction> = []
     private(set) var controller: GCController?
+    let feedback = ControllerFeedback()
     private var observers: [NSObjectProtocol] = []
 
     func start() {
@@ -14,7 +21,9 @@ final class GamepadInput {
             self?.attach(n.object as? GCController)
         })
         observers.append(nc.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] n in
-            if (n.object as? GCController) === self?.controller { self?.controller = nil; self?.attach(GCController.controllers().first) }
+            if (n.object as? GCController) === self?.controller {
+                self?.controller = nil; self?.feedback.detach(); self?.attach(GCController.controllers().first)
+            }
         })
         attach(GCController.controllers().first)
     }
@@ -23,6 +32,7 @@ final class GamepadInput {
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers.removeAll()
         controller?.extendedGamepad?.valueChangedHandler = nil
+        feedback.detach()
     }
 
     var name: String? { controller?.vendorName }
@@ -30,6 +40,7 @@ final class GamepadInput {
     private func attach(_ c: GCController?) {
         guard let c, let pad = c.extendedGamepad else { return }
         controller = c
+        feedback.attach(c)
         Log.shared.write(.info, "controller: \(c.vendorName ?? "unknown") (\(c.productCategory))")
         // Keep the PS / Options / Create buttons for the game, not iOS's overlays
         for b in [pad.buttonHome, pad.buttonMenu, pad.buttonOptions].compactMap({ $0 }) {
@@ -37,7 +48,11 @@ final class GamepadInput {
         }
         pad.valueChangedHandler = { [weak self] gp, element in
             guard let self else { return }
-            self.onChange?(Self.state(of: gp))
+            var p = Self.state(of: gp)
+            let (buttons, fired) = Self.applyChords(p.buttons, self.chords)
+            p.buttons = buttons
+            self.chordsChanged(Set(fired))
+            self.onChange?(p)
             if let ds = gp as? GCDualSenseGamepad,
                element === ds.touchpadPrimary || element === ds.touchpadSecondary || element === ds.touchpadButton {
                 self.sendTouches(ds)
@@ -46,6 +61,35 @@ final class GamepadInput {
     }
 
     private var touchDown = [false, false]
+
+    /// Removes the chord's buttons and adds what the chord stands for.
+    static func applyChords(_ buttons: UInt32, _ chords: [Chord]) -> (UInt32, [ChordAction]) {
+        var out = buttons
+        var fired: [ChordAction] = []
+        for c in chords where c.action != .none && buttons & c.a != 0 && buttons & c.b != 0 {
+            out &= ~(c.a | c.b)
+            fired.append(c.action)
+        }
+        if fired.contains(.psButton) { out |= RP_BTN_PS.rawValue }
+        if fired.contains(.touchpadLeft) || fired.contains(.touchpadRight) { out |= RP_BTN_TOUCHPAD.rawValue }
+        return (out, fired)
+    }
+
+    /// Edge actions: overlay toggles once per press; touchpad chords touch the left/right half.
+    private func chordsChanged(_ now: Set<ChordAction>) {
+        for a in now.subtracting(activeChords) {
+            switch a {
+            case .overlay: onOverlay?()
+            case .touchpadLeft: onTouchpad?(0, true, -0.5, 0)
+            case .touchpadRight: onTouchpad?(0, true, 0.5, 0)
+            default: break
+            }
+        }
+        for a in activeChords.subtracting(now) where a == .touchpadLeft || a == .touchpadRight {
+            onTouchpad?(0, false, a == .touchpadLeft ? -0.5 : 0.5, 0)
+        }
+        activeChords = now
+    }
 
     private func sendTouches(_ ds: GCDualSenseGamepad) {
         for (i, pad) in [ds.touchpadPrimary, ds.touchpadSecondary].enumerated() {

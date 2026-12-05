@@ -161,18 +161,63 @@ final class SettingsTests: XCTestCase {
         var s = StreamSettings()
         s.apply(.normal)
         XCTAssertEqual([s.width, s.height, s.fps, s.bitrateKbps], [1280, 720, 60, 10000])
-        s.apply(.custom)
-        XCTAssertEqual(s.bitrateKbps, 10000) // custom keeps values
+        s.apply(.advanced)
+        XCTAssertEqual(s.bitrateKbps, 10000) // advanced keeps values
+    }
+
+    func testDefaultIsLongDistance() {
+        let s = StreamSettings()
+        XCTAssertEqual(s.preset, .longDistance)
+        XCTAssertEqual([s.width, s.height, s.fps, s.bitrateKbps], [1920, 1080, 60, 15000])
+        XCTAssertEqual(s.audioBufferMs.target, 100)
+    }
+
+    func testAutoBitrateFollowsResolution() {
+        var s = StreamSettings()
+        s.bitrateMode = .auto
+        s.resolution = .p540
+        XCTAssertEqual(s.bitrateKbps, 6000)
+        XCTAssertEqual(s.width, 960)
     }
 
     func testLatencyModesOrdered() {
         let targets = LatencyMode.allCases.map { $0.audioBuffer.target }
-        XCTAssertEqual(targets, targets.sorted()) // competition smallest ... balanced largest
+        XCTAssertEqual(targets, targets.sorted()) // competition smallest ... normal largest
     }
 
-    func testOldSettingsFallBackToDefaults() {
-        let old = #"{"width":1280,"height":720,"fps":60,"bitrateKbps":8000,"hevc":true,"packetLossMax":0.05,"debugLog":false}"#
-        XCTAssertNil(try? JSONDecoder().decode(StreamSettings.self, from: Data(old.utf8)))
-        // load() then returns defaults instead of crashing
+    func testOldSettingsKeepWhatTheyCan() throws {
+        let old = #"{"fps":30,"hevc":false,"debugLog":true,"width":1280}"#
+        let s = try JSONDecoder().decode(StreamSettings.self, from: Data(old.utf8))
+        XCTAssertEqual(s.fps, 30)
+        XCTAssertFalse(s.hevc)
+        XCTAssertTrue(s.debugLog)
+        XCTAssertEqual(s.resolution, .p1080) // missing -> default
+    }
+}
+
+final class ChordTests: XCTestCase {
+    // Button bits as in rp_session.h (the test target doesn't see the C names)
+    let cross: UInt32 = 1 << 0, l3: UInt32 = 1 << 10, options: UInt32 = 1 << 12, ps: UInt32 = 1 << 15
+    var chords: [GamepadInput.Chord] { [.init(a: l3, b: options, action: .psButton)] }
+
+    func testChordBecomesPSButton() {
+        let (b, fired) = GamepadInput.applyChords(l3 | options | cross, chords)
+        XCTAssertEqual(b, ps | cross)
+        XCTAssertEqual(fired, [.psButton])
+    }
+
+    func testSingleButtonPassesThrough() {
+        let (b, fired) = GamepadInput.applyChords(l3, chords)
+        XCTAssertEqual(b, l3)
+        XCTAssertTrue(fired.isEmpty)
+    }
+}
+
+final class RumbleMixTests: XCTestCase {
+    func testMix() {
+        XCTAssertEqual(ControllerFeedback.mix(left: 0, right: 0).0, 0)
+        XCTAssertEqual(ControllerFeedback.mix(left: 255, right: 0).0, 1)
+        XCTAssertLessThan(ControllerFeedback.mix(left: 200, right: 0).1, 0)   // heavy motor = duller
+        XCTAssertGreaterThan(ControllerFeedback.mix(left: 0, right: 200).1, 0) // light motor = sharper
     }
 }

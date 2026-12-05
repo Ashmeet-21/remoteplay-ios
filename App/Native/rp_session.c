@@ -60,7 +60,10 @@ static void on_event(ChiakiEvent *e, void *user) {
     case CHIAKI_EVENT_VIDEO_FEC_FAILURE:
         ev.type = RP_EVENT_FEC_FAILURE; ev.flag = e->video_fec_failure.idr_request_sent;
         break;
-    default: return; // keyboard, PIN (not used over PSN), nickname, player index...
+    case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
+        ev.type = RP_EVENT_LOGIN_PIN; ev.flag = e->login_pin_request.pin_incorrect;
+        break;
+    default: return; // keyboard, nickname, player index...
     }
     s->cb.event(s->cb.user, &ev);
 }
@@ -236,6 +239,10 @@ void rp_session_touch(RPSession *s, int finger, bool down, uint16_t x, uint16_t 
 
 void rp_session_request_idr(RPSession *s) {
     if (s->started) chiaki_session_request_idr(&s->session);
+}
+
+void rp_session_set_login_pin(RPSession *s, const char *pin) {
+    if (pin) chiaki_session_set_login_pin(&s->session, (const uint8_t *)pin, strlen(pin));
 }
 
 void rp_session_set_mic_muted(RPSession *s, bool muted) {

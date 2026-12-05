@@ -18,6 +18,18 @@ final class AppModel: ObservableObject {
     }
     @Published var consoles: [RPConsoleInfo] = AppModel.cachedConsoles()
     @Published var settings = StreamSettings.load() { didSet { settings.save() } }
+    /// PS5 profile passcode, auto-filled when the console asks. Kept in the Keychain, masked in logs.
+    @Published var loginPIN: String = Keychain.load(String.self, key: "console-login-pin") ?? "" {
+        didSet {
+            if loginPIN.isEmpty { Keychain.delete(key: "console-login-pin") } else { Keychain.save(loginPIN, key: "console-login-pin") }
+            Log.shared.addSecret(loginPIN)
+        }
+    }
+
+    func resetSettings() {
+        StreamSettings.reset()
+        settings = StreamSettings()
+    }
     @Published var session: StreamSession?
     @Published var busy = false
     @Published var message: String?
@@ -134,6 +146,7 @@ final class AppModel: ObservableObject {
     private func startSession(_ console: RPConsoleInfo) async {
         guard session == nil, let a = await freshAccount() else { return }
         let s = StreamSession(console: console, settings: settings)
+        s.savedPIN = loginPIN
         session = s
         phaseWatch = s.$phase.sink { [weak self, weak s] phase in
             guard let self, let s else { return }

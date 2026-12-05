@@ -1,107 +1,6 @@
 import Foundation
 import Combine
 
-/// One-tap quality levels. `custom` keeps whatever the user set by hand.
-enum FidelityPreset: String, Codable, CaseIterable, Identifiable {
-    case basic, normal, high, ultra, custom
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    /// (width, height, fps, kbps, hevc)
-    var values: (Int, Int, Int, Int, Bool)? {
-        switch self {
-        case .basic: return (1280, 720, 30, 5000, true)
-        case .normal: return (1280, 720, 60, 10000, true)
-        case .high: return (1920, 1080, 60, 15000, true)
-        case .ultra: return (1920, 1080, 60, 30000, true)
-        case .custom: return nil
-        }
-    }
-    var summary: String {
-        guard let v = values else { return "Your own resolution, frame rate and bitrate" }
-        return "\(v.1)p · \(v.2) fps · \(v.3 / 1000) Mbps"
-    }
-}
-
-/// How much buffering to trade for delay. Lower = less delay, more sensitive to network hiccups.
-enum LatencyMode: String, Codable, CaseIterable, Identifiable {
-    case competition, ultraLow, low, balanced
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .competition: return "Competition"
-        case .ultraLow: return "Ultra-low"
-        case .low: return "Low"
-        case .balanced: return "Balanced"
-        }
-    }
-    /// Audio jitter buffer: start playing at `target` ms, skip ahead above `max` ms.
-    var audioBuffer: (target: Double, max: Double) {
-        switch self {
-        case .competition: return (30, 80)
-        case .ultraLow: return (45, 110)
-        case .low: return (60, 160)
-        case .balanced: return (100, 260)
-        }
-    }
-    /// Packet loss at which libchiaki starts lowering quality to protect smoothness.
-    var packetLossMax: Double {
-        switch self {
-        case .competition: return 0.03
-        case .ultraLow: return 0.04
-        case .low: return 0.05
-        case .balanced: return 0.08
-        }
-    }
-    var summary: String {
-        switch self {
-        case .competition: return "Smallest buffer. Best on a steady connection."
-        case .ultraLow: return "Very small buffer, a little more tolerance."
-        case .low: return "Default. Good for most connections."
-        case .balanced: return "Bigger buffer for long-distance or shaky links."
-        }
-    }
-}
-
-/// How the picture fills the screen.
-enum ViewMode: String, Codable, CaseIterable, Identifiable {
-    case fit, stretch, zoom
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    var summary: String {
-        switch self {
-        case .fit: return "Whole picture, black bars if the shape differs"
-        case .stretch: return "Fill the screen, picture stretched"
-        case .zoom: return "Fill the screen, edges cropped"
-        }
-    }
-}
-
-/// User-chosen stream settings.
-struct StreamSettings: Codable, Equatable {
-    var preset: FidelityPreset = .high
-    var width = 1920, height = 1080, fps = 60
-    var bitrateKbps = 15000
-    var hevc = true
-    var latency: LatencyMode = .low
-    var view: ViewMode = .fit
-    var debugLog = false
-
-    var packetLossMax: Double { latency.packetLossMax }
-
-    /// Sets resolution/fps/bitrate/codec from a preset (custom leaves them alone).
-    mutating func apply(_ p: FidelityPreset) {
-        preset = p
-        if let v = p.values { (width, height, fps, bitrateKbps, hevc) = v }
-    }
-
-    static let key = "stream-settings"
-    static func load() -> StreamSettings {
-        guard let d = UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(Self.self, from: d) else { return .init() }
-        return s
-    }
-    func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
-}
-
 /// Live numbers for the overlay, refreshed once a second.
 struct StreamStats: Equatable {
     var fps = 0.0, videoMbps = 0.0, measuredMbps = 0.0
@@ -116,6 +15,13 @@ final class StreamSession: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var stats = StreamStats()
+    /// Non-nil while the console waits for the profile passcode; true = the last one was wrong.
+    @Published private(set) var pinRequest: Bool?
+    /// Bumped when a controller chord asks to show/hide the overlay.
+    @Published private(set) var overlayToggles = 0
+    /// Saved passcode, tried once automatically.
+    var savedPIN: String?
+    private var triedSavedPIN = false
     private(set) var everStreamed = false
     private(set) var userStopped = false
 
@@ -234,6 +140,14 @@ final class StreamSession: ObservableObject {
         everStreamed = true
         input.onChange = { [weak self] pad in self?.send(pad) }
         input.onTouchpad = { [weak self] finger, down, x, y in self?.touch(finger: finger, down: down, x: x, y: y) }
+        input.onOverlay = { [weak self] in self?.overlayToggles += 1 }
+        input.chords = [
+            .init(a: RP_BTN_L3.rawValue, b: RP_BTN_OPTIONS.rawValue, action: settings.chordL3Options),
+            .init(a: RP_BTN_R3.rawValue, b: RP_BTN_SHARE.rawValue, action: settings.chordR3Share),
+            .init(a: RP_BTN_L3.rawValue, b: RP_BTN_SHARE.rawValue, action: settings.chordL3Share),
+            .init(a: RP_BTN_R3.rawValue, b: RP_BTN_OPTIONS.rawValue, action: settings.chordR3Options),
+        ]
+        input.feedback.strength = settings.vibration.scale
         input.start()
         statsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshStats() }
@@ -266,9 +180,31 @@ final class StreamSession: ObservableObject {
                                        stats.fps, stats.videoMbps, stats.rttMs, stats.packetLoss * 100, stats.framesLost, stats.audioBufferMs))
     }
 
+    fileprivate func rumble(_ left: UInt8, _ right: UInt8) { input.feedback.rumble(left: left, right: right) }
+    fileprivate func light(_ r: UInt8, _ g: UInt8, _ b: UInt8) { input.feedback.light(red: r, green: g, blue: b) }
+
+    /// The console wants the profile passcode: send the saved one once, otherwise ask the user.
+    fileprivate func loginPINRequested(wrong: Bool) {
+        if !wrong, !triedSavedPIN, let pin = savedPIN, !pin.isEmpty {
+            triedSavedPIN = true
+            Log.shared.write(.info, "console asked for the profile passcode: sending the saved one")
+            sendPIN(pin)
+        } else {
+            Log.shared.write(.info, "console asked for the profile passcode\(wrong ? " (last one was wrong)" : "")")
+            pinRequest = wrong
+        }
+    }
+
+    func sendPIN(_ pin: String) {
+        pinRequest = nil
+        Log.shared.addSecret(pin)
+        guard let handle else { return }
+        pin.withCString { rp_session_set_login_pin(handle, $0) }
+    }
+
     fileprivate func audioFormat(channels: Int, rate: Double) {
         audio?.stop()
-        let buf = settings.latency.audioBuffer
+        let buf = settings.audioBufferMs
         let a = AudioPlayer(channels: channels, rate: rate, targetMs: buf.target, maxMs: buf.max)
         a.start()
         audio = a
@@ -279,6 +215,7 @@ final class StreamSession: ObservableObject {
     fileprivate func end(_ reason: String) {
         if case .ended = phase { return }
         phase = .ended(reason)
+        pinRequest = nil
         Log.shared.write(.info, "session ended: \(reason)")
         statsTimer?.invalidate()
         input.stop()
@@ -323,7 +260,7 @@ private final class CallbackBox: @unchecked Sendable {
     }
 
     func event(_ e: RPEvent) {
-        let type = e.type, code = e.code, flag = e.flag
+        let type = e.type, code = e.code, flag = e.flag, a = e.a, b = e.b, c = e.c
         let text = e.text.map { String(cString: $0) } ?? ""
         Task { @MainActor [weak owner] in
             guard let owner else { return }
@@ -332,7 +269,10 @@ private final class CallbackBox: @unchecked Sendable {
             case RP_EVENT_HOLEPUNCH: Log.shared.write(.info, "data hole punch \(flag ? "done" : "started")")
             case RP_EVENT_QUIT: owner.end(code == 1 ? "Stopped" : "Disconnected: \(text)")
             case RP_EVENT_FEC_FAILURE: Log.shared.write(.warning, "video frame lost beyond repair, keyframe requested: \(flag)")
-            default: break // rumble, LED, triggers: phase 6
+            case RP_EVENT_RUMBLE: owner.rumble(a, b)
+            case RP_EVENT_LED: owner.light(a, b, c)
+            case RP_EVENT_LOGIN_PIN: owner.loginPINRequested(wrong: flag)
+            default: break // adaptive triggers: later
             }
         }
     }

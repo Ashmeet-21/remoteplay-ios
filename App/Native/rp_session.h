@@ -20,6 +20,7 @@ typedef enum {
     RP_EVENT_LED,          // a, b, c: red, green, blue
     RP_EVENT_TRIGGERS,     // trigger_* fields
     RP_EVENT_FEC_FAILURE,  // flag: a keyframe was requested
+    RP_EVENT_LOGIN_PIN,    // the console profile has a passcode; flag: the last PIN was wrong
 } RPEventType;
 
 typedef struct {
@@ -93,6 +94,8 @@ void rp_session_cancel_connect(RPSession *s);
 void rp_session_set_pad(RPSession *s, const RPPad *pad);
 void rp_session_touch(RPSession *s, int finger, bool down, uint16_t x, uint16_t y); // finger 0/1, PS5 pad 1920x1079
 void rp_session_request_idr(RPSession *s);
+// Answers RP_EVENT_LOGIN_PIN. pin: the console profile's digits as text.
+void rp_session_set_login_pin(RPSession *s, const char *pin);
 void rp_session_set_mic_muted(RPSession *s, bool muted);
 RPStats rp_session_stats(RPSession *s);
 void rp_session_stop(RPSession *s);
