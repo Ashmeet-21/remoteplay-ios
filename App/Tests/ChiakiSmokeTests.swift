@@ -236,3 +236,9 @@ final class CloudCatalogTests: XCTestCase {
         XCTAssertTrue(PSCloud.friendly("error PS_PLUS_SUBSCRIPTION_REQUIRED", code: 1).contains("Premium"))
     }
 }
+
+final class MoonlightLinkTests: XCTestCase {
+    func testMoonlightOpusOpenSSLLinkTogether() {
+        XCTAssertEqual(SteamCore.probe(), 0)
+    }
+}

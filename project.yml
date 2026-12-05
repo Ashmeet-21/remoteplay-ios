@@ -23,6 +23,8 @@ targets:
     dependencies:
       - framework: build/CChiaki.xcframework
         embed: false # static library
+      - framework: build/MoonlightCore.xcframework
+        embed: false # static library, Steam / Sunshine streaming (GPL-3.0 Moonlight core)
       - sdk: CoreFoundation.framework
       - sdk: SystemConfiguration.framework
       - sdk: Security.framework

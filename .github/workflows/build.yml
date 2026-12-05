@@ -40,6 +40,21 @@ jobs:
           path: build/CChiaki.xcframework
           key: ${{ steps.cchiaki.outputs.cache-primary-key }}
 
+      # Moonlight core for Steam / Sunshine streaming: separate library, separate cache
+      - uses: actions/cache/restore@v4
+        id: moonlight
+        with:
+          path: build/MoonlightCore.xcframework
+          key: moonlight-${{ hashFiles('scripts/build-moonlight.sh') }}
+      - name: Moonlight xcframework
+        if: steps.moonlight.outputs.cache-hit != 'true'
+        run: scripts/build-moonlight.sh
+      - uses: actions/cache/save@v4
+        if: steps.moonlight.outputs.cache-hit != 'true'
+        with:
+          path: build/MoonlightCore.xcframework
+          key: ${{ steps.moonlight.outputs.cache-primary-key }}
+
       # Mozilla's CA list for OpenSSL/curl inside the app (iOS gives OpenSSL no system store)
       - name: CA certificates
         run: |
