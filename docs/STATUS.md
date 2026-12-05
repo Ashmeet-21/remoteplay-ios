@@ -3,7 +3,7 @@
 Stages: **—** not started · **code** written, not yet built · **built** compiles in CI · **CI-tested** unit/simulator tests pass · **device** works on the iPad against the real PS5.
 Only "device" counts as done. Numbers match the matrix in FEASIBILITY.md section 3.
 
-Last updated: 2026-12-04 (PS Cloud built; Steam prototype implemented; nothing tested on the iPad yet)
+Last updated: 2026-12-04 (PS Cloud + Steam prototype built, run 47471530431; nothing tested on the iPad yet)
 
 | # | Feature | Stage | Notes |
 |---|---|---|---|
@@ -83,19 +83,19 @@ Last updated: 2026-12-04 (PS Cloud built; Steam prototype implemented; nothing t
 
 Stages: **Not started · In progress · Implemented** (code written) **· Built** (CI green) **· Tested on iPad** (only the user marks this).
 First milestone: pair, launch Steam Big Picture, 1080p60, audio and controller working, on the home network.
-Setup: `docs/SUNSHINE_SETUP.md`. Licences: `THIRD_PARTY.md`.
+Run 47471530431: 40 tests pass, 9/9 install checks. Setup: `docs/SUNSHINE_SETUP.md`. Licences: `THIRD_PARTY.md`.
 
 | Item | Stage | Notes |
 |---|---|---|
-| moonlight-common-c as its own xcframework (no second OpenSSL/Opus) | Implemented | `scripts/build-moonlight.sh`, own CI cache |
-| Pairing: SHA256(salt‖PIN)[0:16], AES-128-ECB, RSA signatures, PIN check | Implemented | key + AES/SHA vectors unit-tested |
-| HTTPS with pinned host cert + client cert from Keychain | Implemented | |
-| Server info, app list, launch / resume, quit | Implemented | |
-| Video: buffers copied in order (SPS/PPS/VPS first) into one Annex B frame | Implemented | keyframe requested on failure |
-| Audio: Opus multistream with negotiated rate / mapping / samplesPerFrame | Implemented | |
-| Controller: buttons, sticks, triggers, rumble; PS button = Steam button | Implemented | mapping unit-tested |
-| Stats: fps, Mbps, RTT, dropped frames, host / network / queue / submit times | Implemented | hardware decode time not visible via the display layer |
-| Steam tab UI: add PC, pair, apps, play, disconnect / quit app | Implemented | |
+| moonlight-common-c as its own xcframework (no second OpenSSL/Opus) | Built | `scripts/build-moonlight.sh`, own CI cache |
+| Pairing: SHA256(salt‖PIN)[0:16], AES-128-ECB, RSA signatures, PIN check | Built | key + AES/SHA vectors unit-tested |
+| HTTPS with pinned host cert + client cert from Keychain | Built | |
+| Server info, app list, launch / resume, quit | Built | |
+| Video: buffers copied in order (SPS/PPS/VPS first) into one Annex B frame | Built | keyframe requested on failure |
+| Audio: Opus multistream with negotiated rate / mapping / samplesPerFrame | Built | |
+| Controller: buttons, sticks, triggers, rumble; PS button = Steam button | Built | mapping unit-tested |
+| Stats: fps, Mbps, RTT, dropped frames, host / network / queue / submit times | Built | hardware decode time not visible via the display layer |
+| Steam tab UI: add PC, pair, apps, play, disconnect / quit app | Built | |
 | Tested on iPad | Not started | |
 | Play away from home (Tailscale, no open ports) | Not started | |
 | Steam library integration (game list from Steam) | Not started | not claimed until built and tested |
