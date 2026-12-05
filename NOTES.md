@@ -1,7 +1,8 @@
 # NOTES
 
 ## Status (2026-12-05)
-- First green build: CI run 47460715716, IPA in Downloads\RemotePlay (sha256 451b5aa2...). Waiting for the user's first iPad test.
+- 2026-12-04: run 47464925723 (Asobi-style settings, Best for Long Distance default, rumble/light bar, chords, login PIN) INSTALLED on the iPad via Impactor (100% Finished). Not yet opened/tested. Previous IPA kept as Downloads\RemotePlay\RemotePlay-first.ipa.
+- Asobi (Windows) set by me for long distance: Advanced 1080p Manual 20 Mbps (slider steps of 10), HDR off, Haptics on, audio 100 ms, perf overlay on, Lock Wi-Fi on.
 - Feature-by-feature truth: docs/STATUS.md. Install guide: docs/INSTALL.md.
 - Nothing tested on the iPad yet. First milestone: PSN sign-in -> console list -> video from the India PS5.
 
