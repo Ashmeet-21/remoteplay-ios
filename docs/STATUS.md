@@ -3,7 +3,7 @@
 Stages: **—** not started · **code** written, not yet built · **built** compiles in CI · **CI-tested** unit/simulator tests pass · **device** works on the iPad against the real PS5.
 Only "device" counts as done. Numbers match the matrix in FEASIBILITY.md section 3.
 
-Last updated: 2026-12-04 (PS Cloud + Steam prototype built, run 47471530431; nothing tested on the iPad yet)
+Last updated: 2026-12-04 (run 47472338633: 41 tests; nothing tested on the iPad yet)
 
 | # | Feature | Stage | Notes |
 |---|---|---|---|

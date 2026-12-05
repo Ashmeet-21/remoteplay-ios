@@ -1,7 +1,7 @@
 # NOTES
 
 ## Status (2026-12-04)
-- Latest IPA: run 47471530431 (PS Cloud + Steam prototype), Downloads\RemotePlay\RemotePlay.ipa, sha 49cf2169... NOT installed yet.
+- Latest IPA: run 47472338633 (PS Cloud + Steam + in-stream menu, keyboard, weak-connection badge), DownloadsRemotePlayRemotePlay.ipa. NOT installed yet. Previous: RemotePlay-steam-47471530431.ipa.
   Installed on the iPad: run 47464925723 (Asobi-style settings). Older: RemotePlay-first.ipa.
 - PS Cloud (chiaki-ngc patch 0003) built; needs PS Plus Premium, user's account lacks it.
 - Steam tab built: Moonlight core (GPL-3.0) as MoonlightCore.xcframework, Sunshine pairing/launch, stream, stats.
