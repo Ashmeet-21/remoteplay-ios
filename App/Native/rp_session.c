@@ -9,6 +9,7 @@
 #include <chiaki/cloudcatalog.h>
 #include <chiaki/cloudsession.h>
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
