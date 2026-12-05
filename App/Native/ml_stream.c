@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 // Moonlight's callbacks carry no user pointer, and it runs one connection at a time: keep the state here.
 static MLCallbacks g_cb;
@@ -24,12 +23,6 @@ int ml_probe(void) {
     int opus = opus_multistream_decoder_get_size(1, 1);
     const EVP_MD *md = EVP_sha256();
     return (cfg.width == 0 && opus > 0 && md != NULL) ? 0 : -1;
-}
-
-static uint64_t now_us(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
 // ---------- connection listener ----------
@@ -76,7 +69,7 @@ static int on_decode_unit(PDECODE_UNIT du) {
         off += (size_t)e->length;
     }
     if (g_cb.frame_timing) {
-        uint64_t now = now_us();
+        uint64_t now = LiGetMicroseconds(); // same clock as the frame timestamps
         uint32_t receive = (uint32_t)(du->enqueueTimeUs - du->receiveTimeUs);
         uint32_t queue = now > du->enqueueTimeUs ? (uint32_t)(now - du->enqueueTimeUs) : 0;
         g_cb.frame_timing(g_cb.user, receive, queue, (uint32_t)du->frameHostProcessingLatency * 100u);
@@ -137,7 +130,8 @@ int ml_start(const MLConfig *c, MLCallbacks cb) {
     sc.packetSize = 1392;
     sc.streamingRemotely = STREAM_CFG_AUTO;
     sc.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
-    sc.supportedVideoFormats = VIDEO_FORMAT_H264 | (c->hevc ? VIDEO_FORMAT_H265 : 0);
+    // Offer exactly one codec: the app has already made its video renderer for it
+    sc.supportedVideoFormats = c->hevc ? VIDEO_FORMAT_H265 : VIDEO_FORMAT_H264;
     sc.clientRefreshRateX100 = c->fps * 100;
     sc.colorSpace = COLORSPACE_REC_709;
     sc.colorRange = COLOR_RANGE_LIMITED;

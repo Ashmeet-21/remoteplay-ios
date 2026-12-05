@@ -6,18 +6,22 @@ struct ConsolesView: View {
     @State private var showLog = false
     @State private var tab = Tab.remotePlay
 
-    enum Tab: String, CaseIterable { case remotePlay = "Remote Play", cloud = "PS Cloud" }
+    enum Tab: String, CaseIterable { case remotePlay = "Remote Play", cloud = "PS Cloud", steam = "Steam" }
 
     var body: some View {
         NavigationStack {
             Group {
-                if tab == .cloud { CloudView() } else { consoles }
+                switch tab {
+                case .remotePlay: consoles
+                case .cloud: CloudView()
+                case .steam: SteamView()
+                }
             }
             .navigationTitle(tab.rawValue)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("Mode", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).frame(width: 260)
+                        .pickerStyle(.segmented).frame(width: 360)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showLog = true } label: { Image(systemName: "doc.text.magnifyingglass") }

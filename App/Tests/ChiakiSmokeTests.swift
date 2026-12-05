@@ -303,3 +303,21 @@ final class SunshinePairingTests: XCTestCase {
         XCTAssertEqual(bad.statusMessage, "The client is not authorized")
     }
 }
+
+final class SteamInputTests: XCTestCase {
+    func testPlayStationButtonsMapToMoonlightFlags() {
+        XCTAssertEqual(SteamInput.buttons(1 << 0), 0x1000)        // cross -> A
+        XCTAssertEqual(SteamInput.buttons(1 << 3), 0x8000)        // triangle -> Y
+        XCTAssertEqual(SteamInput.buttons(1 << 15), 0x0400)       // PS -> guide (Steam button)
+        XCTAssertEqual(SteamInput.buttons(1 << 12 | 1 << 13), 0x0010 | 0x0020) // options + share -> start + back
+        XCTAssertEqual(SteamInput.buttons(1 << 6 | 1 << 7), 0x0001 | 0x0002)   // up + down
+        XCTAssertEqual(SteamInput.buttons(0), 0)
+    }
+
+    func testStickYIsFlippedForMoonlight() {
+        XCTAssertEqual(SteamInput.flipY(32767), -32767)
+        XCTAssertEqual(SteamInput.flipY(-32767), 32767)
+        XCTAssertEqual(SteamInput.flipY(.min), .max)
+        XCTAssertEqual(SteamInput.flipY(0), 0)
+    }
+}
