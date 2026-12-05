@@ -50,6 +50,8 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
         NSLocalNetworkUsageDescription: Connects to your console on this network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true   # Sunshine pairing uses plain HTTP on the home network only
         NSMicrophoneUsageDescription: Lets you talk in game voice chat through the console.
     settings:
       base:

@@ -242,3 +242,64 @@ final class MoonlightLinkTests: XCTestCase {
         XCTAssertEqual(SteamCore.probe(), 0)
     }
 }
+
+final class SunshinePairingTests: XCTestCase {
+    func testPairingKeyIsFirst16BytesOfSHA256OfSaltThenPIN() {
+        let salt = Data(repeating: 0xAB, count: 16)
+        let key = SunshineCrypto.pairingKey(salt: salt, pin: "1234")
+        XCTAssertEqual(key.count, 16)
+        XCTAssertEqual(key, SunshineCrypto.sha256(salt + Data("1234".utf8)).prefix(16))
+    }
+
+    func testSHA256KnownValue() {
+        XCTAssertEqual(SunshineCrypto.hex(SunshineCrypto.sha256(Data("abc".utf8))),
+                       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
+
+    func testAESECBKnownValueAndRoundTrip() {
+        // FIPS-197 appendix C.1 vector
+        let key = SunshineCrypto.unhex("000102030405060708090a0b0c0d0e0f")!
+        let plain = SunshineCrypto.unhex("00112233445566778899aabbccddeeff")!
+        let enc = SunshineCrypto.aes(plain, key: key, encrypt: true)!
+        XCTAssertEqual(SunshineCrypto.hex(enc), "69c4e0d86a7b0430d8cdb78070b4c55a")
+        XCTAssertEqual(SunshineCrypto.aes(enc, key: key, encrypt: false), plain)
+        XCTAssertNil(SunshineCrypto.aes(Data(count: 15), key: key, encrypt: true))
+    }
+
+    func testIdentitySignVerifyAndCertificate() {
+        let id = SunshineIdentity.make()!
+        let certPEM = id.certPEM, keyPEM = id.keyPEM
+        XCTAssertTrue(certPEM.hasPrefix("-----BEGIN CERTIFICATE-----"))
+        XCTAssertNotNil(id.secIdentity()) // PKCS#12 imports as an iOS TLS identity
+
+        let msg = SunshineCrypto.random(16)
+        let sig = SunshineCrypto.sign(msg, keyPEM: keyPEM)!
+        XCTAssertEqual(sig.count, 256) // RSA-2048
+        XCTAssertTrue(SunshineCrypto.verify(msg, signature: sig, certPEM: certPEM))
+        XCTAssertFalse(SunshineCrypto.verify(SunshineCrypto.random(16), signature: sig, certPEM: certPEM))
+        XCTAssertEqual(SunshineCrypto.certSignature(certPEM)?.count, 256)
+        XCTAssertNotNil(SunshineCrypto.certDER(certPEM))
+    }
+
+    func testHexRoundTripAndPIN() {
+        let d = Data([0x00, 0x7f, 0xff, 0x10])
+        XCTAssertEqual(SunshineCrypto.unhex(SunshineCrypto.hex(d)), d)
+        XCTAssertNil(SunshineCrypto.unhex("abc"))
+        XCTAssertEqual(SunshineClient.newPIN().count, 4)
+    }
+
+    func testGameStreamXMLParsing() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <root status_code="200"><App><AppTitle>Desktop</AppTitle><ID>1</ID></App>\
+        <App><AppTitle>Steam Big Picture</AppTitle><ID>2</ID></App></root>
+        """
+        let x = GameStreamXML(Data(xml.utf8))
+        XCTAssertEqual(x.status, 200)
+        XCTAssertEqual(x["AppTitle"], "Desktop")
+        XCTAssertEqual(x.items.filter { $0.0 == "ID" }.count, 2)
+        let bad = GameStreamXML(Data(#"<root status_code="401" status_message="The client is not authorized"/>"#.utf8))
+        XCTAssertEqual(bad.status, 401)
+        XCTAssertEqual(bad.statusMessage, "The client is not authorized")
+    }
+}
