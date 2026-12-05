@@ -26,6 +26,56 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - PS Cloud
+
+    /// Sony's sign-in cookie (NPSSO), needed for PS Cloud. Keychain only, masked in logs.
+    @Published var npsso: String = Keychain.load(String.self, key: PSCloud.npssoKey) ?? "" {
+        didSet {
+            if npsso.isEmpty { Keychain.delete(key: PSCloud.npssoKey) } else { Keychain.save(npsso, key: PSCloud.npssoKey) }
+            Log.shared.addSecret(npsso)
+        }
+    }
+    @Published private(set) var cloudCatalog: CloudCatalog?
+    @Published private(set) var cloudBusy = false
+    @Published private(set) var cloudStatus: String?
+    private var cloudCancel: CancelFlag?
+
+    func loadCloudCatalog(refresh: Bool = false) async {
+        guard !npsso.isEmpty, !cloudBusy else { return }
+        cloudBusy = true; cloudStatus = "Loading PS Plus games…"
+        defer { cloudBusy = false; cloudStatus = nil }
+        do {
+            cloudCatalog = try await PSCloud.catalog(npsso: npsso, refresh: refresh)
+            Log.shared.write(.info, "PS Cloud catalog: \(cloudCatalog?.games.count ?? 0) games")
+            if let w = cloudCatalog?.warning, !w.isEmpty { message = w }
+        } catch {
+            message = error.localizedDescription
+            Log.shared.write(.error, "PS Cloud catalog: \(error.localizedDescription)")
+        }
+    }
+
+    func playCloud(_ game: CloudGame) async {
+        guard session == nil, !cloudBusy, let catalog = cloudCatalog, let a = await freshAccount() else { return }
+        let cancel = CancelFlag()
+        cloudCancel = cancel
+        cloudBusy = true; cloudStatus = "Getting a PS Cloud server for \(game.title)…"
+        defer { cloudBusy = false; cloudStatus = nil; cloudCancel = nil }
+        do {
+            let server = try await PSCloud.provision(game, catalog: catalog, npsso: npsso,
+                                                     resolution: settings.cloudResolution,
+                                                     bitrateKbps: settings.cloudBitrateKbps, cancel: cancel)
+            let target = RPConsoleInfo(name: game.title, duid: "", ps5: server.pscloud, remotePlayEnabled: true)
+            let s = StreamSession(console: target, settings: settings, cloud: server)
+            session = s
+            s.start(account: a)
+        } catch {
+            if !cancel.pointer.pointee { message = error.localizedDescription }
+            Log.shared.write(.error, "PS Cloud: \(error.localizedDescription)")
+        }
+    }
+
+    func cancelCloud() { cloudCancel?.cancel() }
+
     func resetSettings() {
         StreamSettings.reset()
         settings = StreamSettings()
@@ -41,6 +91,7 @@ final class AppModel: ObservableObject {
         case .failure(let e): libStatus = "libchiaki failed: \(e)"
         }
         Self.protectInLogs(account)
+        Log.shared.addSecret(npsso)
         Log.shared.write(.info, "app start, libchiaki \(libStatus), build \(Bundle.main.object(forInfoDictionaryKey: "BuildCommit") as? String ?? "dev")")
     }
 
@@ -52,8 +103,9 @@ final class AppModel: ObservableObject {
         Log.shared.addSecret(a.refreshToken)
     }
 
-    func finishSignIn(code: String, duid: String) async {
+    func finishSignIn(code: String, duid: String, npsso: String? = nil) async {
         busy = true; defer { busy = false }
+        if let npsso, !npsso.isEmpty { self.npsso = npsso; Log.shared.write(.info, "PS Cloud sign-in cookie saved") }
         do {
             let a = try await PSNAuth.signIn(code: code, duid: duid)
             account = a
@@ -71,6 +123,8 @@ final class AppModel: ObservableObject {
         consoles = []
         Keychain.delete(key: PSNAuth.keychainKey)
         UserDefaults.standard.removeObject(forKey: "consoles")
+        npsso = ""
+        cloudCatalog = nil
     }
 
     /// A valid access token, refreshing it first when it is about to expire.
@@ -158,7 +212,7 @@ final class AppModel: ObservableObject {
 
     /// After a dropped stream (not one the user closed), try again a few times with growing waits.
     private func maybeReconnect(after old: StreamSession) async {
-        guard session === old, !old.userStopped,
+        guard session === old, !old.userStopped, !old.isCloud, // a cloud server is one-time: start again from the list
               let delay = ReconnectPolicy.delay(attempt: reconnectAttempt, everStreamed: old.everStreamed || reconnectAttempt > 0)
         else { reconnectStatus = nil; return }
         reconnectAttempt += 1

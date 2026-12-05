@@ -45,8 +45,20 @@ typedef struct {
 
 typedef enum { RP_CODEC_H264 = 0, RP_CODEC_H265 = 1, RP_CODEC_H265_HDR = 2 } RPCodec;
 
+// A PS Cloud server handed out by rp_cloud_provision (PS Plus Premium).
+typedef struct {
+    bool pscloud;               // true: PS5 cloud, false: PS Now (PS4/PS3 titles)
+    char server_ip[64];
+    int port;
+    char *handshake_key, *launch_spec, *session_id; // base64 / text from Sony, freed by rp_cloud_server_free
+    uint8_t wrapper_type;
+    uint32_t mtu_in, mtu_out;
+    uint64_t rtt_us;
+} RPCloudServer;
+
 typedef struct {
     bool ps5;
+    const RPCloudServer *cloud;                // set: stream from Sony's cloud (psn_token/duid unused)
     const char *psn_token;                     // PSN OAuth access token
     uint8_t account_id[RP_ACCOUNT_ID_SIZE];    // PSN account id, little endian
     const char *duid_hex;                      // console id from rp_list_consoles
@@ -100,6 +112,29 @@ void rp_session_set_mic_muted(RPSession *s, bool muted);
 RPStats rp_session_stats(RPSession *s);
 void rp_session_stop(RPSession *s);
 void rp_session_destroy(RPSession *s);  // joins the session thread, then frees
+
+// --- PS Cloud (needs PS Plus Premium). Both calls block: run off the main thread.
+typedef void (*RPLogFn)(int level, const char *msg);
+
+// The cloud game list as JSON (see chiaki/cloudcatalog.h). Free *json_out and *error_out with free().
+int rp_cloud_catalog(const char *npsso, const char *locale, const char *cache_dir, bool refresh,
+                     RPLogFn log, char **json_out, char **error_out);
+
+typedef struct {
+    const char *service_type;          // "pscloud" or "psnow" (from the catalog row)
+    const char *identifier, *name, *concept_id;
+    const char *npsso;
+    const char *store_country, *store_lang, *game_language;
+    const char *owned_entitlement_id, *owned_platform; // empty unless the game is owned
+    bool plus_catalog, catalog_is_foreign;
+    int resolution;                    // 720 or 1080
+    int bitrate_kbps;
+    const volatile bool *cancel;       // set to true to give up
+} RPCloudRequest;
+
+// Asks Sony for a cloud server for one game. On failure *error_out may hold Sony's reason.
+int rp_cloud_provision(const RPCloudRequest *req, RPLogFn log, RPCloudServer *out, char **error_out);
+void rp_cloud_server_free(RPCloudServer *server);
 
 // --- PSN helpers
 int rp_list_consoles(const char *psn_token, bool ps5, RPConsole *out, int max, int *count);

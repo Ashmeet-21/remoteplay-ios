@@ -6,6 +6,8 @@
 #include <chiaki/opusdecoder.h>
 #include <chiaki/controller.h>
 #include <chiaki/remote/holepunch.h>
+#include <chiaki/cloudcatalog.h>
+#include <chiaki/cloudsession.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +27,13 @@ struct RPSession {
     ChiakiControllerState pad;      // last pad state from Swift
     ChiakiControllerState touch;    // touchpad fingers
     int8_t touch_ids[2];
+    bool cloud;
+    char *cloud_host, *cloud_launch_spec, *cloud_handshake_key, *cloud_session_id; // must outlive the session
 };
+
+static void free_cloud_strings(RPSession *s) {
+    free(s->cloud_host); free(s->cloud_launch_spec); free(s->cloud_handshake_key); free(s->cloud_session_id);
+}
 
 // ---------- libchiaki -> Swift callbacks ----------
 
@@ -125,13 +133,15 @@ RPSession *rp_session_create(const RPConfig *c, RPCallbacks cb, int *error_out) 
     if (!c->log_debug) mask &= ~CHIAKI_LOG_DEBUG;
     chiaki_log_init(&s->log, mask, on_log, s);
 
-    if (!hex_to_bytes(c->duid_hex, s->duid, sizeof(s->duid))) {
-        CHIAKI_LOGE(&s->log, "console id is not 64 hex characters");
-        goto fail;
+    s->cloud = c->cloud != NULL;
+    if (!s->cloud) {
+        if (!hex_to_bytes(c->duid_hex, s->duid, sizeof(s->duid))) {
+            CHIAKI_LOGE(&s->log, "console id is not 64 hex characters");
+            goto fail;
+        }
+        s->holepunch = chiaki_holepunch_session_init(c->psn_token, &s->log);
+        if (!s->holepunch) { *error_out = CHIAKI_ERR_MEMORY; goto fail; }
     }
-
-    s->holepunch = chiaki_holepunch_session_init(c->psn_token, &s->log);
-    if (!s->holepunch) { *error_out = CHIAKI_ERR_MEMORY; goto fail; }
 
     ChiakiConnectInfo info;
     memset(&info, 0, sizeof(info));
@@ -148,6 +158,26 @@ RPSession *rp_session_create(const RPConfig *c, RPCallbacks cb, int *error_out) 
     info.packet_loss_max = c->packet_loss_max;
     info.holepunch_session = s->holepunch;
     memcpy(info.psn_account_id, c->account_id, RP_ACCOUNT_ID_SIZE);
+    if (s->cloud) {
+        // Sony's cloud server instead of our console: no hole punch, the server's own keys
+        const RPCloudServer *cs = c->cloud;
+        s->cloud_host = strdup(cs->server_ip);
+        s->cloud_launch_spec = strdup(cs->launch_spec ? cs->launch_spec : "");
+        s->cloud_handshake_key = strdup(cs->handshake_key ? cs->handshake_key : "");
+        s->cloud_session_id = strdup(cs->session_id ? cs->session_id : "");
+        info.ps5 = cs->pscloud;
+        info.host = s->cloud_host;
+        info.video_profile.codec = cs->pscloud ? (ChiakiCodec)c->codec : CHIAKI_CODEC_H264;
+        info.service_type = cs->pscloud ? CHIAKI_SERVICE_TYPE_PSCLOUD : CHIAKI_SERVICE_TYPE_PSNOW;
+        info.cloud_launch_spec = s->cloud_launch_spec;
+        info.cloud_handshake_key = s->cloud_handshake_key;
+        info.cloud_session_id = s->cloud_session_id;
+        info.cloud_port = (uint16_t)cs->port;
+        info.cloud_psn_wrapper_type = cs->wrapper_type;
+        info.cloud_mtu_in = cs->mtu_in;
+        info.cloud_mtu_out = cs->mtu_out;
+        info.cloud_rtt_us = cs->rtt_us;
+    }
 
     ChiakiErrorCode err = chiaki_session_init(&s->session, &info, &s->log);
     if (err != CHIAKI_ERR_SUCCESS) {
@@ -170,12 +200,14 @@ RPSession *rp_session_create(const RPConfig *c, RPCallbacks cb, int *error_out) 
     return s;
 fail:
     pthread_mutex_destroy(&s->pad_lock);
+    free_cloud_strings(s);
     free(s);
     return NULL;
 }
 
 // The same steps as chiaki-ng's desktop app (StreamSession::ConnectPsnConnection).
 int rp_session_connect(RPSession *s) {
+    if (s->cloud) return CHIAKI_ERR_SUCCESS; // the cloud server is reachable directly
     ChiakiHolepunchSession hp = s->holepunch;
     ChiakiErrorCode err = chiaki_holepunch_upnp_discover(hp);
     if (err != CHIAKI_ERR_SUCCESS) { CHIAKI_LOGE(&s->log, "UPnP discover failed"); return err; }
@@ -273,7 +305,86 @@ void rp_session_destroy(RPSession *s) {
         chiaki_opus_decoder_fini(&s->opus);
     }
     pthread_mutex_destroy(&s->pad_lock);
+    free_cloud_strings(s);
     free(s);
+}
+
+// ---------- PS Cloud ----------
+
+static void on_cloud_log(ChiakiLogLevel level, const char *msg, void *user) {
+    RPLogFn fn = (RPLogFn)user;
+    if (fn) fn((int)level, msg);
+}
+
+int rp_cloud_catalog(const char *npsso, const char *locale, const char *cache_dir, bool refresh,
+                     RPLogFn logfn, char **json_out, char **error_out) {
+    *json_out = NULL; *error_out = NULL;
+    ChiakiLog log;
+    chiaki_log_init(&log, CHIAKI_LOG_INFO | CHIAKI_LOG_WARNING | CHIAKI_LOG_ERROR, on_cloud_log, (void *)logfn);
+    ChiakiCloudCatalogConfig cfg = { .npsso = npsso, .locale = locale, .cache_dir = cache_dir, .force_refresh = refresh };
+    ChiakiCloudCatalogResult res;
+    memset(&res, 0, sizeof(res));
+    ChiakiErrorCode err = chiaki_cloudcatalog_fetch_unified(&cfg, &res, &log);
+    if (res.json) *json_out = strdup(res.json);
+    if (res.error_message) *error_out = strdup(res.error_message);
+    chiaki_cloudcatalog_result_fini(&res);
+    return err;
+}
+
+static bool cloud_cancelled(void *user) {
+    const volatile bool *flag = user;
+    return flag && *flag;
+}
+
+int rp_cloud_provision(const RPCloudRequest *r, RPLogFn logfn, RPCloudServer *out, char **error_out) {
+    memset(out, 0, sizeof(*out));
+    *error_out = NULL;
+    ChiakiLog log;
+    chiaki_log_init(&log, CHIAKI_LOG_INFO | CHIAKI_LOG_WARNING | CHIAKI_LOG_ERROR, on_cloud_log, (void *)logfn);
+    ChiakiCloudProvisionConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.service_type = r->service_type;
+    cfg.game_identifier = r->identifier;
+    cfg.game_name = r->name;
+    cfg.concept_id = r->concept_id;
+    cfg.npsso = r->npsso;
+    cfg.store_country = r->store_country;
+    cfg.store_lang = r->store_lang;
+    cfg.game_language = r->game_language;
+    cfg.owned_entitlement_id = r->owned_entitlement_id;
+    cfg.owned_platform = r->owned_platform;
+    cfg.plus_catalog = r->plus_catalog;
+    cfg.catalog_is_foreign = r->catalog_is_foreign;
+    cfg.forced_datacenter = "Auto";
+    cfg.prior_datacenters_json = "[]";
+    cfg.resolution = r->resolution;
+    cfg.bitrate_kbps = r->bitrate_kbps;
+    cfg.is_cancelled = cloud_cancelled;
+    cfg.user = (void *)r->cancel;
+
+    ChiakiCloudProvisionResult res;
+    memset(&res, 0, sizeof(res));
+    ChiakiErrorCode err = chiaki_cloud_provision_session(&cfg, &res, &log);
+    if (err == CHIAKI_ERR_SUCCESS) {
+        out->pscloud = r->service_type && strcmp(r->service_type, "pscloud") == 0;
+        snprintf(out->server_ip, sizeof(out->server_ip), "%s", res.server_ip);
+        out->port = res.server_port;
+        out->handshake_key = res.handshake_key ? strdup(res.handshake_key) : NULL;
+        out->launch_spec = res.launch_spec ? strdup(res.launch_spec) : NULL;
+        out->session_id = res.session_id ? strdup(res.session_id) : NULL;
+        out->wrapper_type = res.psn_wrapper_type;
+        out->mtu_in = res.mtu_in; out->mtu_out = res.mtu_out;
+        out->rtt_us = res.rtt_us;
+    }
+    if (res.error_message) *error_out = strdup(res.error_message);
+    chiaki_cloud_provision_result_fini(&res);
+    return err;
+}
+
+void rp_cloud_server_free(RPCloudServer *s) {
+    if (!s) return;
+    free(s->handshake_key); free(s->launch_spec); free(s->session_id);
+    s->handshake_key = s->launch_spec = s->session_id = NULL;
 }
 
 int rp_list_consoles(const char *psn_token, bool ps5, RPConsole *out, int max, int *count) {

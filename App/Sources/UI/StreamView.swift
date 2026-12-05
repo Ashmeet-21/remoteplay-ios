@@ -65,8 +65,8 @@ struct StreamView: View {
 
     private var statusText: String {
         switch session.phase {
-        case .idle, .signalling: "Asking PSN for the console…"
-        case .punching: "Opening a direct connection…"
+        case .idle, .signalling: session.isCloud ? "Connecting to PS Cloud…" : "Asking PSN for the console…"
+        case .punching: session.isCloud ? "Connecting to PS Cloud…" : "Opening a direct connection…"
         case .starting: "Starting the stream…"
         default: ""
         }

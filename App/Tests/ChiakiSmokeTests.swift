@@ -221,3 +221,18 @@ final class RumbleMixTests: XCTestCase {
         XCTAssertGreaterThan(ControllerFeedback.mix(left: 0, right: 200).1, 0) // light motor = sharper
     }
 }
+
+final class CloudCatalogTests: XCTestCase {
+    func testDecodesCatalog() throws {
+        let json = #"{"schemaVersion":14,"total":1,"nativeMode":true,"settledLocale":"en-CA","games":[{"name":"Game","streamServiceType":"pscloud","streamIdentifier":"ID1","isOwned":true,"streamingSupported":true,"isPlayable":true,"platform":"ps5"}]}"#
+        let c = try JSONDecoder().decode(CloudCatalog.self, from: Data(json.utf8))
+        XCTAssertEqual(c.games.count, 1)
+        XCTAssertEqual(c.games[0].service, "pscloud")
+        XCTAssertTrue(c.games[0].canStream)
+        XCTAssertEqual(c.games[0].platformLabel, "PS5")
+    }
+
+    func testPremiumMessage() {
+        XCTAssertTrue(PSCloud.friendly("error PS_PLUS_SUBSCRIPTION_REQUIRED", code: 1).contains("Premium"))
+    }
+}

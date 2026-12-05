@@ -100,6 +100,25 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Resolution", selection: $model.settings.cloudResolution) {
+                        Text("720p").tag(720)
+                        Text("1080p").tag(1080)
+                    }
+                    .pickerStyle(.segmented)
+                    VStack(alignment: .leading) {
+                        Text("Bitrate: \(model.settings.cloudBitrateKbps / 1000) Mbps")
+                        Slider(value: Binding(get: { Double(model.settings.cloudBitrateKbps) },
+                                              set: { model.settings.cloudBitrateKbps = Int($0) }),
+                               in: 5000...40000, step: 1000)
+                    }
+                    if !model.npsso.isEmpty {
+                        Button("Sign out of PS Cloud", role: .destructive) { model.npsso = "" }
+                    }
+                } header: { Text("PS Cloud") } footer: {
+                    Text("Games stream from Sony's servers near you. Needs PS Plus Premium.")
+                }
+
+                Section {
                     Toggle("Performance overlay", isOn: $model.settings.performanceOverlay)
                     Toggle("Detailed log", isOn: $model.settings.debugLog)
                 } header: { Text("Tools") } footer: {

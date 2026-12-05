@@ -35,9 +35,14 @@ final class StreamSession: ObservableObject {
     private var statsTimer: Timer?
     private var connectRunning = false   // the background connect step still uses the C session
 
-    init(console: RPConsoleInfo, settings: StreamSettings) {
+    /// Set for a PS Cloud stream (Sony's server instead of the user's console).
+    let cloud: CloudServer?
+    var isCloud: Bool { cloud != nil }
+
+    init(console: RPConsoleInfo, settings: StreamSettings, cloud: CloudServer? = nil) {
         self.console = console
         self.settings = settings
+        self.cloud = cloud
         self.video = VideoRenderer(hevc: settings.hevc && console.ps5)
         video.setView(settings.view)
     }
@@ -55,6 +60,13 @@ final class StreamSession: ObservableObject {
         cfg.width = UInt32(settings.width); cfg.height = UInt32(settings.height)
         cfg.fps = UInt32(settings.fps); cfg.bitrate_kbps = UInt32(settings.bitrateKbps)
         cfg.codec = settings.hevc ? RP_CODEC_H265 : RP_CODEC_H264
+        if let cloud {
+            cfg.cloud = UnsafePointer(cloud.raw)
+            cfg.ps5 = cloud.pscloud
+            cfg.height = UInt32(settings.cloudResolution)
+            cfg.width = UInt32(settings.cloudResolution * 16 / 9)
+            cfg.bitrate_kbps = UInt32(settings.cloudBitrateKbps)
+        }
         cfg.packet_loss_max = settings.packetLossMax
         cfg.log_debug = settings.debugLog
         withUnsafeMutableBytes(of: &cfg.account_id) { dst in
@@ -88,7 +100,9 @@ final class StreamSession: ObservableObject {
         let duid = console.duid
         Log.shared.write(.info, "connecting to \(console.name) over PSN: \(settings.width)x\(settings.height)@\(settings.fps) \(settings.bitrateKbps) kbps \(settings.hevc ? "HEVC" : "H.264")")
         connectRunning = true
+        let keepCloud = cloud // the C config points into it until rp_session_create returns
         Task.detached(priority: .userInitiated) { [weak self] in
+            _ = keepCloud
             var err: Int32 = 0
             let s: OpaquePointer? = token.withCString { t in
                 duid.withCString { d in

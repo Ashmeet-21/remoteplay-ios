@@ -4,9 +4,36 @@ struct ConsolesView: View {
     @EnvironmentObject var model: AppModel
     @State private var showSettings = false
     @State private var showLog = false
+    @State private var tab = Tab.remotePlay
+
+    enum Tab: String, CaseIterable { case remotePlay = "Remote Play", cloud = "PS Cloud" }
 
     var body: some View {
         NavigationStack {
+            Group {
+                if tab == .cloud { CloudView() } else { consoles }
+            }
+            .navigationTitle(tab.rawValue)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker("Mode", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented).frame(width: 260)
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showLog = true } label: { Image(systemName: "doc.text.magnifyingglass") }
+                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                    Menu {
+                        Button("Refresh consoles") { Task { await model.refreshConsoles() } }
+                        Button("Sign out", role: .destructive) { model.signOut() }
+                    } label: { Image(systemName: "person.crop.circle") }
+                }
+            }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showLog) { LogView() }
+        }
+    }
+
+    private var consoles: some View {
             List {
                 Section {
                     if model.consoles.isEmpty {
@@ -35,20 +62,6 @@ struct ConsolesView: View {
                 }
             }
             .refreshable { await model.refreshConsoles() }
-            .navigationTitle("Remote Play")
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showLog = true } label: { Image(systemName: "doc.text.magnifyingglass") }
-                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                    Menu {
-                        Button("Refresh consoles") { Task { await model.refreshConsoles() } }
-                        Button("Sign out", role: .destructive) { model.signOut() }
-                    } label: { Image(systemName: "person.crop.circle") }
-                }
-            }
             .task { if model.consoles.isEmpty { await model.refreshConsoles() } }
-            .sheet(isPresented: $showSettings) { SettingsView() }
-            .sheet(isPresented: $showLog) { LogView() }
-        }
     }
 }

@@ -165,6 +165,9 @@ struct StreamSettings: Codable, Equatable {
     var chordR3Share: ChordAction = .overlay
     var chordL3Share: ChordAction = .touchpadLeft
     var chordR3Options: ChordAction = .touchpadRight
+    // PS Cloud (Sony's servers, so no long-distance limits from India)
+    var cloudResolution = 1080        // 720 or 1080
+    var cloudBitrateKbps = 20000
     // tools
     var performanceOverlay = true   // on while we tune the first streams
     var debugLog = false
@@ -207,6 +210,7 @@ struct StreamSettings: Codable, Equatable {
         vibration = v(.vibration, d.vibration)
         chordL3Options = v(.chordL3Options, d.chordL3Options); chordR3Share = v(.chordR3Share, d.chordR3Share)
         chordL3Share = v(.chordL3Share, d.chordL3Share); chordR3Options = v(.chordR3Options, d.chordR3Options)
+        cloudResolution = v(.cloudResolution, d.cloudResolution); cloudBitrateKbps = v(.cloudBitrateKbps, d.cloudBitrateKbps)
         performanceOverlay = v(.performanceOverlay, d.performanceOverlay); debugLog = v(.debugLog, d.debugLog)
     }
 
