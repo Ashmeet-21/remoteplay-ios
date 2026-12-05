@@ -51,7 +51,10 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
         NSLocalNetworkUsageDescription: Connects to your console on this network.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true   # Sunshine pairing uses plain HTTP on the home network only
+          # Sunshine pairing uses plain HTTP (port 47989), also over Tailscale (100.x), which
+          # NSAllowsLocalNetworking does not cover. iOS ignores this key if NSAllowsLocalNetworking is set.
+          # Everything after pairing is HTTPS with the pinned host certificate.
+          NSAllowsArbitraryLoads: true
         NSMicrophoneUsageDescription: Lets you talk in game voice chat through the console.
     settings:
       base:
