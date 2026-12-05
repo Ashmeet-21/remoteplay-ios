@@ -1,0 +1,63 @@
+# Builds libchiaki for iOS (cached), runs the smoke tests in the simulator, and makes an unsigned IPA.
+name: Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install xcodegen ninja
+          command -v cmake || brew install cmake
+          pip3 install --user 'protobuf>=5,<6' --break-system-packages   # nanopb's code generator
+
+      # libchiaki + deps take the longest: rebuild only when the build script, patches or bridge change
+      - uses: actions/cache@v4
+        id: cchiaki
+        with:
+          path: build/CChiaki.xcframework
+          key: cchiaki-${{ hashFiles('scripts/build-libchiaki.sh', 'patches/**', 'Bridge/**') }}
+
+      - name: libchiaki xcframework
+        if: steps.cchiaki.outputs.cache-hit != 'true'
+        run: scripts/build-libchiaki.sh
+
+      - name: Smoke tests (iPad simulator)
+        run: |
+          xcodegen generate
+          SIM=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          c = [x for k, v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPad")]
+          print(c[-1]["udid"])')
+          set -o pipefail
+          xcodebuild test -project RemotePlay.xcodeproj -scheme RemotePlay -destination "id=$SIM" \
+            -derivedDataPath build/TestData CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log \
+            | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|Executed"
+
+      - name: IPA
+        run: scripts/package-ipa.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          grep -E "error:" build/test.log build/app-build.log 2>/dev/null | sort -u | tail -40 || true
+          find build -name 'CMakeError.log' -o -name 'CMakeConfigureLog.yaml' | head -3 | xargs -I{} tail -40 {} || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RemotePlay-ipa
+          path: build/RemotePlay.ipa
+          if-no-files-found: error
+          retention-days: 14
