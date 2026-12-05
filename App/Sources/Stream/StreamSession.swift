@@ -1,13 +1,98 @@
 import Foundation
 import Combine
 
+/// One-tap quality levels. `custom` keeps whatever the user set by hand.
+enum FidelityPreset: String, Codable, CaseIterable, Identifiable {
+    case basic, normal, high, ultra, custom
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    /// (width, height, fps, kbps, hevc)
+    var values: (Int, Int, Int, Int, Bool)? {
+        switch self {
+        case .basic: return (1280, 720, 30, 5000, true)
+        case .normal: return (1280, 720, 60, 10000, true)
+        case .high: return (1920, 1080, 60, 15000, true)
+        case .ultra: return (1920, 1080, 60, 30000, true)
+        case .custom: return nil
+        }
+    }
+    var summary: String {
+        guard let v = values else { return "Your own resolution, frame rate and bitrate" }
+        return "\(v.1)p · \(v.2) fps · \(v.3 / 1000) Mbps"
+    }
+}
+
+/// How much buffering to trade for delay. Lower = less delay, more sensitive to network hiccups.
+enum LatencyMode: String, Codable, CaseIterable, Identifiable {
+    case competition, ultraLow, low, balanced
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .competition: return "Competition"
+        case .ultraLow: return "Ultra-low"
+        case .low: return "Low"
+        case .balanced: return "Balanced"
+        }
+    }
+    /// Audio jitter buffer: start playing at `target` ms, skip ahead above `max` ms.
+    var audioBuffer: (target: Double, max: Double) {
+        switch self {
+        case .competition: return (30, 80)
+        case .ultraLow: return (45, 110)
+        case .low: return (60, 160)
+        case .balanced: return (100, 260)
+        }
+    }
+    /// Packet loss at which libchiaki starts lowering quality to protect smoothness.
+    var packetLossMax: Double {
+        switch self {
+        case .competition: return 0.03
+        case .ultraLow: return 0.04
+        case .low: return 0.05
+        case .balanced: return 0.08
+        }
+    }
+    var summary: String {
+        switch self {
+        case .competition: return "Smallest buffer. Best on a steady connection."
+        case .ultraLow: return "Very small buffer, a little more tolerance."
+        case .low: return "Default. Good for most connections."
+        case .balanced: return "Bigger buffer for long-distance or shaky links."
+        }
+    }
+}
+
+/// How the picture fills the screen.
+enum ViewMode: String, Codable, CaseIterable, Identifiable {
+    case fit, stretch, zoom
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var summary: String {
+        switch self {
+        case .fit: return "Whole picture, black bars if the shape differs"
+        case .stretch: return "Fill the screen, picture stretched"
+        case .zoom: return "Fill the screen, edges cropped"
+        }
+    }
+}
+
 /// User-chosen stream settings.
 struct StreamSettings: Codable, Equatable {
+    var preset: FidelityPreset = .high
     var width = 1920, height = 1080, fps = 60
     var bitrateKbps = 15000
     var hevc = true
-    var packetLossMax = 0.05   // libchiaki lowers quality above this loss
+    var latency: LatencyMode = .low
+    var view: ViewMode = .fit
     var debugLog = false
+
+    var packetLossMax: Double { latency.packetLossMax }
+
+    /// Sets resolution/fps/bitrate/codec from a preset (custom leaves them alone).
+    mutating func apply(_ p: FidelityPreset) {
+        preset = p
+        if let v = p.values { (width, height, fps, bitrateKbps, hevc) = v }
+    }
 
     static let key = "stream-settings"
     static func load() -> StreamSettings {
@@ -48,6 +133,7 @@ final class StreamSession: ObservableObject {
         self.console = console
         self.settings = settings
         self.video = VideoRenderer(hevc: settings.hevc && console.ps5)
+        video.setView(settings.view)
     }
 
     func start(account: PSNAccount) {
@@ -182,7 +268,8 @@ final class StreamSession: ObservableObject {
 
     fileprivate func audioFormat(channels: Int, rate: Double) {
         audio?.stop()
-        let a = AudioPlayer(channels: channels, rate: rate)
+        let buf = settings.latency.audioBuffer
+        let a = AudioPlayer(channels: channels, rate: rate, targetMs: buf.target, maxMs: buf.max)
         a.start()
         audio = a
         box?.takeUnretainedValue().audio = a

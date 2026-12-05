@@ -155,3 +155,24 @@ final class PSNErrorTests: XCTestCase {
         XCTAssertFalse(PSNAuthError.badResponse("x").isRejected)
     }
 }
+
+final class SettingsTests: XCTestCase {
+    func testPresetApplies() {
+        var s = StreamSettings()
+        s.apply(.normal)
+        XCTAssertEqual([s.width, s.height, s.fps, s.bitrateKbps], [1280, 720, 60, 10000])
+        s.apply(.custom)
+        XCTAssertEqual(s.bitrateKbps, 10000) // custom keeps values
+    }
+
+    func testLatencyModesOrdered() {
+        let targets = LatencyMode.allCases.map { $0.audioBuffer.target }
+        XCTAssertEqual(targets, targets.sorted()) // competition smallest ... balanced largest
+    }
+
+    func testOldSettingsFallBackToDefaults() {
+        let old = #"{"width":1280,"height":720,"fps":60,"bitrateKbps":8000,"hevc":true,"packetLossMax":0.05,"debugLog":false}"#
+        XCTAssertNil(try? JSONDecoder().decode(StreamSettings.self, from: Data(old.utf8)))
+        // load() then returns defaults instead of crashing
+    }
+}

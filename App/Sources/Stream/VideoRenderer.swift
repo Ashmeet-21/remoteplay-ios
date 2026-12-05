@@ -66,6 +66,14 @@ final class VideoRenderer {
         return true
     }
 
+    func setView(_ mode: ViewMode) {
+        switch mode {
+        case .fit: layer.videoGravity = .resizeAspect
+        case .stretch: layer.videoGravity = .resize
+        case .zoom: layer.videoGravity = .resizeAspectFill
+        }
+    }
+
     func reset() {
         renderer.flush(removingDisplayedImage: true, completionHandler: nil)
         waitingForKeyframe = true

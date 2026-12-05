@@ -31,7 +31,7 @@ struct ConsolesView: View {
                 } header: {
                     Text("Your consoles (over the internet via PSN)")
                 } footer: {
-                    Text("\(model.settings.width)x\(model.settings.height) · \(model.settings.fps) fps · \(model.settings.bitrateKbps / 1000) Mbps · \(model.settings.hevc ? "HEVC" : "H.264")")
+                    Text("\(model.settings.preset.title): \(model.settings.height)p · \(model.settings.fps) fps · \(model.settings.bitrateKbps / 1000) Mbps · \(model.settings.hevc ? "HEVC" : "H.264") · \(model.settings.latency.title) latency · \(model.settings.view.title)")
                 }
             }
             .refreshable { await model.refreshConsoles() }
