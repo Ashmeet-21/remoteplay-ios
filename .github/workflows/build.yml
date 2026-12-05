@@ -18,7 +18,7 @@ jobs:
 
       - name: Tools
         run: |
-          brew install xcodegen ninja
+          brew install xcodegen ninja protobuf@29
           command -v cmake || brew install cmake
           pip3 install --user 'protobuf>=5,<6' --break-system-packages   # nanopb's code generator
 

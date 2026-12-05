@@ -24,6 +24,9 @@ OPUS_V="1.5.2";     OPUS_SHA256="65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46
 LIBEVENT_V="2.1.12-stable"; LIBEVENT_SHA256="92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb"
 
 JOBS="$(sysctl -n hw.ncpu)"
+# Host tool: protobuf compiler for takion.proto (CMake's iOS mode will not search the Mac's tools itself)
+PROTOC="${PROTOC:-$(command -v protoc || echo "$(brew --prefix protobuf@29 2>/dev/null)/bin/protoc")}"
+[ -x "$PROTOC" ] || { echo "protoc not found (brew install protobuf@29)" >&2; exit 1; }
 mkdir -p "$SRC"
 
 # ---------- sources ----------
