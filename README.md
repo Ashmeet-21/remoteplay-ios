@@ -16,3 +16,4 @@ GitHub Actions (`.github/workflows/build.yml`) runs on a macOS runner:
 ## Licence
 AGPL-3.0, because it links libchiaki. Bundled: OpenSSL (Apache-2.0), Opus (BSD), libevent (BSD),
 curl (curl licence), json-c (MIT), miniupnpc (BSD), jerasure/gf-complete (BSD), nanopb (zlib).
+The Steam tab uses moonlight-common-c (GPL-3.0, with ENet and nanors, MIT). Full list: `THIRD_PARTY.md`.

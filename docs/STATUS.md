@@ -3,7 +3,7 @@
 Stages: **—** not started · **code** written, not yet built · **built** compiles in CI · **CI-tested** unit/simulator tests pass · **device** works on the iPad against the real PS5.
 Only "device" counts as done. Numbers match the matrix in FEASIBILITY.md section 3.
 
-Last updated: 2026-12-05 (first green build; nothing tested on the iPad yet)
+Last updated: 2026-12-04 (PS Cloud built; Steam prototype implemented; nothing tested on the iPad yet)
 
 | # | Feature | Stage | Notes |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Last updated: 2026-12-05 (first green build; nothing tested on the iPad yet)
 | 32 | Ambient light spill | — | phase 7 |
 | 33 | Zoom and pan | — | phase 7 |
 | 34 | 4-player multiplayer | — | no libchiaki API found |
-| 35 | PS Plus cloud streaming | — | investigate later |
+| 35 | PS Plus cloud streaming | built | see "PS Cloud" below; needs PS Plus Premium |
 | 36 | Apple TV / Mac builds | — | later |
 
 ## Infrastructure
@@ -68,4 +68,34 @@ Last updated: 2026-12-05 (first green build; nothing tested on the iPad yet)
 | Login PIN (Keychain, masked in logs) | built |
 | Settings survive app updates (missing fields = defaults) | CI-tested |
 | Not yet: upscale 2K/4K, screen filters, 3D, light spill | needs a Metal video path (after first stream) |
-| Won't do: HDR, frame generation (iPad is 60 Hz SDR), PS Cloud (Sony service) | — |
+| Won't do: HDR, frame generation (iPad is 60 Hz SDR) | — |
+
+## PS Cloud (PS Plus Premium), from chiaki-ngc (run 47469322853: 31 tests pass, 9/9 install checks)
+
+| Item | Stage |
+|---|---|
+| Sign-in reads the NPSSO cookie (or paste it); Keychain, masked in logs | Built |
+| Game catalog: grid, search, All / Owned / PS Plus filter | Built (JSON decode CI-tested) |
+| Start a cloud session (Sony allocates a server) + stream | Built |
+| Tested on iPad | Not started (the account needs PS Plus Premium) |
+
+## Steam Cloud (Moonlight protocol to Sunshine on your own PC)
+
+Stages: **Not started · In progress · Implemented** (code written) **· Built** (CI green) **· Tested on iPad** (only the user marks this).
+First milestone: pair, launch Steam Big Picture, 1080p60, audio and controller working, on the home network.
+Setup: `docs/SUNSHINE_SETUP.md`. Licences: `THIRD_PARTY.md`.
+
+| Item | Stage | Notes |
+|---|---|---|
+| moonlight-common-c as its own xcframework (no second OpenSSL/Opus) | Implemented | `scripts/build-moonlight.sh`, own CI cache |
+| Pairing: SHA256(salt‖PIN)[0:16], AES-128-ECB, RSA signatures, PIN check | Implemented | key + AES/SHA vectors unit-tested |
+| HTTPS with pinned host cert + client cert from Keychain | Implemented | |
+| Server info, app list, launch / resume, quit | Implemented | |
+| Video: buffers copied in order (SPS/PPS/VPS first) into one Annex B frame | Implemented | keyframe requested on failure |
+| Audio: Opus multistream with negotiated rate / mapping / samplesPerFrame | Implemented | |
+| Controller: buttons, sticks, triggers, rumble; PS button = Steam button | Implemented | mapping unit-tested |
+| Stats: fps, Mbps, RTT, dropped frames, host / network / queue / submit times | Implemented | hardware decode time not visible via the display layer |
+| Steam tab UI: add PC, pair, apps, play, disconnect / quit app | Implemented | |
+| Tested on iPad | Not started | |
+| Play away from home (Tailscale, no open ports) | Not started | |
+| Steam library integration (game list from Steam) | Not started | not claimed until built and tested |
