@@ -53,3 +53,19 @@ Last updated: 2026-12-05 (first green build; nothing tested on the iPad yet)
 | Log redaction of PSN tokens / keys | CI-tested |
 | Auto-reconnect after a drop (3 tries: 2/5/10 s) | policy CI-tested; real drop untested |
 | Sign-out when PSN rejects the refresh token | built (status mapping CI-tested) |
+
+## Settings modelled on Asobi's (run 47464925723: 29 tests pass, 9/9 install checks; none tried on the iPad yet)
+
+| Setting | Stage |
+|---|---|
+| Presets: Best for Long Distance (default), Basic/Normal/High/Ultra, Advanced | CI-tested (values) |
+| Advanced video: 360p–1080p, Auto/Manual bitrate, slider 2–50 Mbps | CI-tested (bitrate math) |
+| Latency modes: Competition / Ultra Low / Low / Normal | CI-tested (ordering) |
+| Audio buffer 50–1600 ms | built |
+| View mode Normal / Zoom / Stretch | built |
+| Rumble (strength Off/Low/Medium/High) + light bar | built (mix CI-tested) |
+| Button chords (L3/R3 + Options/Share) | CI-tested (chord logic) |
+| Login PIN (Keychain, masked in logs) | built |
+| Settings survive app updates (missing fields = defaults) | CI-tested |
+| Not yet: upscale 2K/4K, screen filters, 3D, light spill | needs a Metal video path (after first stream) |
+| Won't do: HDR, frame generation (iPad is 60 Hz SDR), PS Cloud (Sony service) | — |
