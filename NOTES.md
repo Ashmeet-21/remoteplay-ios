@@ -1,6 +1,8 @@
 # NOTES
 
 ## Status (2026-12-04)
+- INSTALLED on the iPad 22:30: run 47483313708 (1ac11d8, ATS fix: NSAllowsArbitraryLoads, since NSAllowsLocalNetworking blocked pairing to Tailscale 100.x with -1022). Steam pairing not yet confirmed.
+- PC = Apollo (Sunshine fork) at C:\Program Files\Apollo; firewall allows Tailscale 100.64/10 only, so the iPad must use 100.88.37.71 (not 192.168.1.x).
 - Latest IPA: run 47472338633 (PS Cloud + Steam + in-stream menu, keyboard, weak-connection badge), DownloadsRemotePlayRemotePlay.ipa. NOT installed yet. Previous: RemotePlay-steam-47471530431.ipa.
   Installed on the iPad: run 47464925723 (Asobi-style settings). Older: RemotePlay-first.ipa.
 - PS Cloud (chiaki-ngc patch 0003) built; needs PS Plus Premium, user's account lacks it.
@@ -21,6 +23,8 @@
 - Steam: kept apart from libchiaki (App/Native/ml_*.c, App/Sources/Steam). Reuses CChiaki's OpenSSL + Opus. One codec offered so it matches the renderer.
 
 ## Open issues / next
+- 2026-12-05 PSN connect FAILS on iPad ("Could not reach the console over PSN: Network error"). Log: push websocket TLS fails, then "aia: could not load the connection trust store" (CURLINFO_CAINFO is NULL on iOS: curl built with CA_BUNDLE=none). Fix = patches/0004 (set CURLOPT_CAINFO from SSL_CERT_FILE). Written + applies cleanly; NOT committed/built yet. Logs pulled with iphone-control's pymobiledevice3: `apps pull io.github.remoteplay.ios.AY53946FCG /Documents/Logs <dir>` (run from PowerShell, Git Bash mangles the path).
+- Steam pairing errors only show on screen, never in the app log: add Log.shared lines in SteamModel.pair/loadApps.
 - User installs run 47471530431 with Impactor, tests PSN stream, then Steam with Sunshine on the Victus, sends the log.
 - Steam next: Tailscale for away-from-home; real decode time needs VTDecompressionSession (display layer hides it).
 - Bridge/module.modulemap is unused now (Swift uses App/Native); remove it next time libchiaki must rebuild anyway.

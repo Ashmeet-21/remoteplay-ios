@@ -1,0 +1,19 @@
+diff --git a/lib/src/remote/holepunch.c b/lib/src/remote/holepunch.c
+index d5104d1..0fab323 100644
+--- a/lib/src/remote/holepunch.c
++++ b/lib/src/remote/holepunch.c
+@@ -2210,6 +2210,14 @@ static void* websocket_thread_func(void *user) {
+     res = curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
+     if(res != CURLE_OK)
+         CHIAKI_LOGW(session->log, "websocket_thread_func: CURL setopt CURLOPT_CONNECT_ONLY failed with CURL error %s", curl_easy_strerror(res));
++    {
++        // iOS: curl is built without a CA file and falls back to OpenSSL's default store (SSL_CERT_FILE).
++        // Chain repair reads CURLINFO_CAINFO for its trust store, so name that file explicitly.
++        const char *ca_info = NULL;
++        const char *ca_env = getenv("SSL_CERT_FILE");
++        if(curl_easy_getinfo(curl, CURLINFO_CAINFO, &ca_info) == CURLE_OK && !ca_info && ca_env && *ca_env)
++            curl_easy_setopt(curl, CURLOPT_CAINFO, ca_env);
++    }
+     bool aia_attempted = false;
+     bool aia_blob_supported =
+         curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, NULL) == CURLE_OK;
