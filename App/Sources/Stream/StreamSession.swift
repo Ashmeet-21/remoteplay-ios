@@ -19,6 +19,14 @@ final class StreamSession: ObservableObject {
     @Published private(set) var pinRequest: Bool?
     /// Bumped when a controller chord asks to show/hide the overlay.
     @Published private(set) var overlayToggles = 0
+    /// Non-nil while a text box is open on the console: its current text.
+    @Published private(set) var keyboardText: String?
+
+    /// True when the link is close to failing (loss above what the latency mode allows, or very high delay).
+    var weakConnection: Bool {
+        phase == .streaming && Self.isWeak(loss: stats.packetLoss, rttMs: stats.rttMs, maxLoss: settings.packetLossMax)
+    }
+    nonisolated static func isWeak(loss: Double, rttMs: Double, maxLoss: Double) -> Bool { loss > maxLoss || rttMs > 300 }
     /// Saved passcode, tried once automatically.
     var savedPIN: String?
     private var triedSavedPIN = false
@@ -194,6 +202,43 @@ final class StreamSession: ObservableObject {
                                        stats.fps, stats.videoMbps, stats.rttMs, stats.packetLoss * 100, stats.framesLost, stats.audioBufferMs))
     }
 
+    /// Taps the PS button: back to the console's home screen.
+    func goHome() {
+        guard let handle else { return }
+        var p = RPPad(); p.buttons = RP_BTN_PS.rawValue; p.orient_w = 1
+        rp_session_set_pad(handle, &p)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, let h = self.handle else { return }
+            var up = RPPad(); up.orient_w = 1
+            rp_session_set_pad(h, &up)
+        }
+    }
+
+    /// Puts the console in rest mode, then ends the session.
+    func restMode() {
+        guard let handle else { return }
+        userStopped = true
+        rp_session_goto_bed(handle)
+        Log.shared.write(.info, "rest mode requested")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            self?.end("Console is going into rest mode")
+        }
+    }
+
+    fileprivate func keyboard(open: Bool, text: String?) {
+        keyboardText = open ? (text ?? keyboardText ?? "") : nil
+    }
+
+    /// Sends the typed text to the console text box. nil = cancel.
+    func keyboardSend(_ text: String?) {
+        guard let handle else { keyboardText = nil; return }
+        if let text { text.withCString { rp_session_keyboard_set_text(handle, $0) } }
+        rp_session_keyboard_done(handle, text != nil)
+        keyboardText = nil
+    }
+
     fileprivate func rumble(_ left: UInt8, _ right: UInt8) { input.feedback.rumble(left: left, right: right) }
     fileprivate func light(_ r: UInt8, _ g: UInt8, _ b: UInt8) { input.feedback.light(red: r, green: g, blue: b) }
 
@@ -286,6 +331,9 @@ private final class CallbackBox: @unchecked Sendable {
             case RP_EVENT_RUMBLE: owner.rumble(a, b)
             case RP_EVENT_LED: owner.light(a, b, c)
             case RP_EVENT_LOGIN_PIN: owner.loginPINRequested(wrong: flag)
+            case RP_EVENT_KEYBOARD_OPEN: owner.keyboard(open: true, text: text)
+            case RP_EVENT_KEYBOARD_TEXT: if owner.keyboardText != nil { owner.keyboard(open: true, text: text) }
+            case RP_EVENT_KEYBOARD_CLOSE: owner.keyboard(open: false, text: nil)
             default: break // adaptive triggers: later
             }
         }

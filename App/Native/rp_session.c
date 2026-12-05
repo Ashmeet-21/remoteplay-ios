@@ -72,7 +72,10 @@ static void on_event(ChiakiEvent *e, void *user) {
     case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
         ev.type = RP_EVENT_LOGIN_PIN; ev.flag = e->login_pin_request.pin_incorrect;
         break;
-    default: return; // keyboard, nickname, player index...
+    case CHIAKI_EVENT_KEYBOARD_OPEN: ev.type = RP_EVENT_KEYBOARD_OPEN; ev.text = e->keyboard.text_str; break;
+    case CHIAKI_EVENT_KEYBOARD_TEXT_CHANGE: ev.type = RP_EVENT_KEYBOARD_TEXT; ev.text = e->keyboard.text_str; break;
+    case CHIAKI_EVENT_KEYBOARD_REMOTE_CLOSE: ev.type = RP_EVENT_KEYBOARD_CLOSE; break;
+    default: return; // nickname, player index...
     }
     s->cb.event(s->cb.user, &ev);
 }
@@ -155,6 +158,7 @@ RPSession *rp_session_create(const RPConfig *c, RPCallbacks cb, int *error_out) 
     info.video_profile.codec = c->ps5 ? (ChiakiCodec)c->codec : CHIAKI_CODEC_H264; // PS4: H.264 only
     info.video_profile_auto_downgrade = true;
     info.enable_dualsense = true;
+    info.enable_keyboard = true; // console text boxes come to the iPad keyboard
     info.enable_idr_on_fec_failure = true;
     info.packet_loss_max = c->packet_loss_max;
     info.holepunch_session = s->holepunch;
@@ -280,6 +284,20 @@ void rp_session_set_login_pin(RPSession *s, const char *pin) {
 
 void rp_session_set_mic_muted(RPSession *s, bool muted) {
     if (s->started) chiaki_session_toggle_microphone(&s->session, muted);
+}
+
+void rp_session_keyboard_set_text(RPSession *s, const char *text) {
+    if (s->started && text) chiaki_session_keyboard_set_text(&s->session, text);
+}
+
+void rp_session_keyboard_done(RPSession *s, bool accept) {
+    if (!s->started) return;
+    if (accept) chiaki_session_keyboard_accept(&s->session);
+    else chiaki_session_keyboard_reject(&s->session);
+}
+
+void rp_session_goto_bed(RPSession *s) {
+    if (s->started) chiaki_session_goto_bed(&s->session);
 }
 
 RPStats rp_session_stats(RPSession *s) {

@@ -6,6 +6,7 @@ struct StreamView: View {
     @ObservedObject var session: StreamSession
     @State private var showStats = true
     @State private var pin = ""
+    @State private var typed = ""
 
     var body: some View {
         ZStack {
@@ -36,9 +37,22 @@ struct StreamView: View {
 
             VStack {
                 HStack(alignment: .top) {
-                    Button { model.closeSession() } label: {
-                        Image(systemName: "xmark").font(.headline).padding(10).background(.ultraThinMaterial, in: Circle())
+                    Menu {
+                        if session.phase == .streaming {
+                            Button { session.goHome() } label: { Label("Home (PS button)", systemImage: "house") }
+                            Button { showStats.toggle() } label: {
+                                Label(showStats ? "Hide stats" : "Show stats", systemImage: "chart.bar")
+                            }
+                            if !session.isCloud {
+                                Button { session.restMode() } label: { Label("Put console in rest mode", systemImage: "moon") }
+                            }
+                        }
+                        Button(role: .destructive) { model.closeSession() } label: { Label("Disconnect", systemImage: "xmark") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.headline).frame(width: 22, height: 22)
+                            .padding(10).background(.ultraThinMaterial, in: Circle())
                     }
+                    if session.weakConnection { WeakConnectionBadge() }
                     Spacer()
                     if showStats, session.phase == .streaming { StatsOverlay(stats: session.stats) }
                 }
@@ -56,6 +70,12 @@ struct StreamView: View {
             Button("Send") { session.sendPIN(pin); pin = "" }
             Button("Cancel", role: .cancel) { session.stop() }
         } message: { Text("This PS5 profile has a passcode. You can save it in Settings so it fills in by itself.") }
+        .alert("Type on the console", isPresented: Binding(get: { session.keyboardText != nil }, set: { _ in })) {
+            TextField("Text", text: $typed)
+            Button("Enter") { session.keyboardSend(typed) }
+            Button("Cancel", role: .cancel) { session.keyboardSend(nil) }
+        }
+        .onChange(of: session.keyboardText) { typed = session.keyboardText ?? "" }
         .onAppear {
             showStats = model.settings.performanceOverlay
             UIApplication.shared.isIdleTimerDisabled = true
@@ -84,6 +104,16 @@ struct StatsOverlay: View {
         .font(.caption.monospacedDigit())
         .padding(8)
         .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Shown when the connection is close to failing, like the console apps' warning icon.
+struct WeakConnectionBadge: View {
+    var body: some View {
+        Label("Weak connection", systemImage: "wifi.exclamationmark")
+            .font(.caption.weight(.semibold)).foregroundStyle(.yellow)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(.black.opacity(0.55), in: Capsule())
     }
 }
 

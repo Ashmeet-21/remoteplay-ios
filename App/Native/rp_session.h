@@ -21,6 +21,9 @@ typedef enum {
     RP_EVENT_TRIGGERS,     // trigger_* fields
     RP_EVENT_FEC_FAILURE,  // flag: a keyframe was requested
     RP_EVENT_LOGIN_PIN,    // the console profile has a passcode; flag: the last PIN was wrong
+    RP_EVENT_KEYBOARD_OPEN,  // a text box opened on the console; text: its current text
+    RP_EVENT_KEYBOARD_TEXT,  // the console changed the text; text: the new text
+    RP_EVENT_KEYBOARD_CLOSE, // the console closed the text box
 } RPEventType;
 
 typedef struct {
@@ -109,6 +112,10 @@ void rp_session_request_idr(RPSession *s);
 // Answers RP_EVENT_LOGIN_PIN. pin: the console profile's digits as text.
 void rp_session_set_login_pin(RPSession *s, const char *pin);
 void rp_session_set_mic_muted(RPSession *s, bool muted);
+// Console text box (after RP_EVENT_KEYBOARD_OPEN): replace its text, then accept (Enter) or reject (Cancel).
+void rp_session_keyboard_set_text(RPSession *s, const char *text);
+void rp_session_keyboard_done(RPSession *s, bool accept);
+void rp_session_goto_bed(RPSession *s);   // puts the console in rest mode
 RPStats rp_session_stats(RPSession *s);
 void rp_session_stop(RPSession *s);
 void rp_session_destroy(RPSession *s);  // joins the session thread, then frees

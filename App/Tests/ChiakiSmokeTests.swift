@@ -321,3 +321,11 @@ final class SteamInputTests: XCTestCase {
         XCTAssertEqual(SteamInput.flipY(0), 0)
     }
 }
+
+final class WeakConnectionTests: XCTestCase {
+    func testWeakWhenLossAboveModeLimitOrDelayVeryHigh() {
+        XCTAssertFalse(StreamSession.isWeak(loss: 0.01, rttMs: 180, maxLoss: 0.05))  // Canada-India normal
+        XCTAssertTrue(StreamSession.isWeak(loss: 0.06, rttMs: 180, maxLoss: 0.05))
+        XCTAssertTrue(StreamSession.isWeak(loss: 0.0, rttMs: 350, maxLoss: 0.05))
+    }
+}

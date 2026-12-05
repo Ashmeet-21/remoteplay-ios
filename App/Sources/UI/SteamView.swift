@@ -107,10 +107,15 @@ struct SteamStreamView: View {
             VStack {
                 HStack(alignment: .top) {
                     Menu {
-                        Button("Disconnect (app keeps running)") { steam.close(quitApp: false) }
-                        Button("Quit app on PC", role: .destructive) { steam.close(quitApp: true) }
+                        Button { showStats.toggle() } label: { Label(showStats ? "Hide stats" : "Show stats", systemImage: "chart.bar") }
+                        Button { steam.close(quitApp: false) } label: { Label("Disconnect (app keeps running)", systemImage: "xmark") }
+                        Button(role: .destructive) { steam.close(quitApp: true) } label: { Label("Quit app on PC", systemImage: "power") }
                     } label: {
-                        Image(systemName: "xmark").font(.headline).padding(10).background(.ultraThinMaterial, in: Circle())
+                        Image(systemName: "ellipsis").font(.headline).frame(width: 22, height: 22)
+                            .padding(10).background(.ultraThinMaterial, in: Circle())
+                    }
+                    if session.phase == .streaming && (session.stats.poorConnection || session.stats.rttMs > 300) {
+                        WeakConnectionBadge()
                     }
                     Spacer()
                     if showStats, session.phase == .streaming { SteamStatsOverlay(stats: session.stats) }
